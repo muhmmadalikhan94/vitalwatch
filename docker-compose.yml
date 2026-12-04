@@ -1,0 +1,111 @@
+# Full stack: Kafka (KRaft, no ZooKeeper) + MongoDB + the four VitalWatch services.
+#
+#   docker compose up --build
+#   dashboard  -> http://localhost:8000
+#   kafka-ui   -> http://localhost:8080   (browse topics, partitions, consumer lag)
+#
+# Scale the stream processor horizontally (partitions are rebalanced across replicas):
+#   docker compose up --scale processor=3
+
+name: vitalwatch
+
+x-env: &env
+  KAFKA_BOOTSTRAP: kafka:9092
+  MONGO_URI: mongodb://mongo:27017
+  MONGO_DB: vitalwatch
+  WARD: ${WARD:-W1}
+  VITALS_RETENTION_DAYS: ${VITALS_RETENTION_DAYS:-30}
+  ALERTS_RETENTION_DAYS: ${ALERTS_RETENTION_DAYS:-365}
+  VITALWATCH_PSEUDONYM_KEY: ${VITALWATCH_PSEUDONYM_KEY:-change-me-before-real-use}
+
+x-app: &app
+  build: .
+  image: vitalwatch:latest
+  environment: *env
+  restart: unless-stopped
+  depends_on:
+    init:
+      condition: service_completed_successfully
+
+services:
+  kafka:
+    image: apache/kafka:3.8.0
+    environment:
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw  # any base64 UUID; fixed so restarts keep the same log dirs
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    ports:
+      - "29092:29092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  mongo:
+    image: mongo:7.0
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    environment:
+      KAFKA_CLUSTERS_0_NAME: vitalwatch
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    ports:
+      - "8080:8080"
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  # one-shot: create topics (partitions, retention, compaction) and Mongo collections/indexes
+  init:
+    build: .
+    image: vitalwatch:latest
+    command: ["init"]
+    environment: *env
+    restart: "no"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+
+  simulator:
+    <<: *app
+    command: ["simulate", "--patients", "24", "--speed", "10", "--event-rate", "0.5"]
+
+  processor:
+    <<: *app
+    command: ["process", "--detector", "hybrid"]
+
+  sink:
+    <<: *app
+    command: ["sink"]
+
+  dashboard:
+    <<: *app
+    command: ["dashboard", "--port", "8000"]
+    ports:
+      - "8000:8000"
+
+volumes:
+  mongo-data:
