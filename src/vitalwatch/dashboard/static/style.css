@@ -52,9 +52,7 @@ h3 { font-size: 13px; margin: 22px 0 10px; color: var(--muted); text-transform: 
 }
 .brand { display: flex; align-items: center; gap: 12px; }
 .brand svg { width: 34px; height: 34px; padding: 6px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line-2); }
-.brand svg path { fill: none; stroke: var(--hr); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
-  stroke-dasharray: 60; animation: trace 2.4s linear infinite; }
-@keyframes trace { from { stroke-dashoffset: 120; } to { stroke-dashoffset: 0; } }
+.brand svg path { fill: none; stroke: var(--hr); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .brand strong { display: block; font-size: 16px; letter-spacing: .3px; }
 .brand small { color: var(--muted); }
 .tabs { display: flex; gap: 4px; background: var(--panel); padding: 4px; border-radius: 10px; border: 1px solid var(--line); }

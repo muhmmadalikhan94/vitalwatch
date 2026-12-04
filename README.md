@@ -25,7 +25,32 @@ shows everything on a live **ward dashboard**. It then measures what clinicians 
 > non-actionable, so staff stop listening. VitalWatch's goal was to cut that burden by orders
 > of magnitude **without** missing deterioration.
 
-<!-- RESULTS -->
+## Results at a glance
+
+Held-out test ward: **48 patients × 24 h**, 829 440 readings, **153 clinical events**, ~6 000 sensor
+artefacts and non-actionable episodes - a cohort never used for training or tuning.
+
+| Detector | Events caught | False alarms / patient-day | Median delay |
+|---|---:|---:|---:|
+| Bedside thresholds (status quo) | 100 % | 116.9 | 2.9 min |
+| Windowed rules + signal-quality gate | 99.3 % | 14.4 | 4.3 min |
+| Patient-specific baseline | 98.0 % | 10.3 | 5.2 min |
+| Isolation Forest (unsupervised) | 98.0 % | 16.1 | 5.4 min |
+| Gradient-boosted model | 99.3 % | 0.02 | 3.2 min |
+| **Hybrid - rules + model + NEWS2 safety net (deployed)** | **100 %** | **0.61** | **3.1 min** |
+
+* **−99.5 % false alarms** versus bedside thresholds, **every event still detected**, median delay
+  only 10 s longer.
+* 24 of the hybrid's 29 false alarms come from the NEWS2 ≥ 7 emergency net, which by design the
+  model can never veto - the price of a guarantee, paid knowingly.
+* Alerts reach a consumer **25 ms (p50) / 54 ms (p95)** after the triggering reading is published;
+  one processor core handles ~3 450 readings/s with all six detectors running.
+
+![Detector comparison](docs/figures/detector_comparison.png)
+
+![One septic patient: 292 bedside alarms vs 14 from the hybrid](docs/figures/timeline.png)
+
+Full tables, per-event-type results and the false-alarm breakdown: [`docs/evaluation.md`](docs/evaluation.md).
 
 ## Quick start
 
