@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vitalwatch"
+version = "1.0.0"
+description = "Real-time patient vitals monitoring with stream processing, anomaly detection and NoSQL storage"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.26",
+    "scikit-learn>=1.4",
+    "joblib>=1.3",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+]
+
+[project.optional-dependencies]
+kafka = ["confluent-kafka>=2.4"]
+mongo = ["pymongo>=4.7"]
+eval = ["matplotlib>=3.8"]
+dev = ["pytest>=8", "httpx>=0.27"]
+all = ["vitalwatch[kafka,mongo,eval,dev]"]
+
+[project.scripts]
+vitalwatch = "vitalwatch.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+vitalwatch = ["dashboard/static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
