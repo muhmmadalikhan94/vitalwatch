@@ -159,6 +159,8 @@ database instead of shipping thousands of points to the browser.
 
 * **Processors**: add replicas to the consumer group (`docker compose up --scale processor=3`);
   parallelism is bounded by the 6 partitions of `vitals.raw` (raise partitions for more).
-* **Throughput**: one processor handles ~5 000 readings/s with all six detectors running
-  (measured by `vitalwatch evaluate`) - that is ~25 000 beds at one reading every 5 s.
+* **Throughput**: one processor handles ~3 450 readings/s with all six detectors running
+  (289 µs per reading, measured by `vitalwatch evaluate`) - that is ~17 000 beds at one
+  reading every 5 s. Live, an alert reaches a consumer 25 ms (p50) / 54 ms (p95) after the
+  triggering reading was published (`vitalwatch bench --bus memory`).
 * **Storage**: time-series collections shard on `meta.patient_id`.

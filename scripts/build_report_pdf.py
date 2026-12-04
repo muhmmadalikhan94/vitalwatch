@@ -68,7 +68,7 @@ def main() -> None:
     args = ap.parse_args()
 
     md = Path(args.src).read_text(encoding="utf-8")
-    body = markdown.markdown(md, extensions=["tables", "fenced_code", "toc", "sane_lists"])
+    body = markdown.markdown(md, extensions=["tables", "fenced_code", "toc", "sane_lists", "md_in_html"])
     html = f"<!doctype html><html><head><meta charset='utf-8'><base href='{DOCS.as_uri()}/'><style>{CSS}</style></head><body>{body}</body></html>"
     with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8", dir=DOCS) as fh:
         fh.write(html)
