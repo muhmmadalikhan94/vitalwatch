@@ -307,10 +307,10 @@ function renderKpis() {
   const p50 = s.latency_alert_p50_ms ?? s.latency_reading_p50_ms;
   const p95 = s.latency_alert_p95_ms ?? s.latency_reading_p95_ms;
   $("#k-lat").textContent = p50 == null ? "–" : `${fmt(p50)} ms`;
-  $("#k-lat2").textContent = p95 == null ? "p50 · p95" : `p50 · p95 ${fmt(p95)} ms · processing p50 ${fmt(s.latency_processing_p50_ms, 1)} ms`;
+  $("#k-lat2").textContent = p95 == null ? "median, gateway → screen" : `median · p95 ${fmt(p95)} ms`;
   if (s.suppressed_pct != null) {
     $("#k-supp").textContent = `−${fmt(s.suppressed_pct, 1)}%`;
-    $("#k-supp2").textContent = `${s.alerts_raised} alerts raised vs ${s.naive_alarms} a bedside monitor would have sounded`;
+    $("#k-supp2").textContent = `${s.alerts_raised} raised here vs ${s.naive_alarms} from bedside limits`;
   }
   $("#clock").textContent = fmtClock(s.sim_now);
 }
