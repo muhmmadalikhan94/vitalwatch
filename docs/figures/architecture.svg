@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 560" width="1100" height="560" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#455a64"/>
+    </marker>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="120%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0b1a2a" flood-opacity="0.12"/>
+    </filter>
+    <style>
+      .t { font-size: 15px; font-weight: 700; fill: #17212b; }
+      .s { font-size: 12px; fill: #43525f; }
+      .m { font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; fill: #17212b; }
+      .ms { font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace; font-size: 10.5px; fill: #5b6b78; }
+      .lab { font-size: 11.5px; fill: #37474f; font-style: italic; }
+      .chip { font-size: 11.5px; font-weight: 600; fill: #0d3c6e; }
+      .line { stroke: #455a64; stroke-width: 1.6; fill: none; }
+    </style>
+  </defs>
+
+  <rect width="1100" height="560" rx="16" fill="#ffffff"/>
+
+  <!-- ===== top row ===== -->
+  <g filter="url(#sh)">
+    <rect x="30" y="28" width="300" height="150" rx="12" fill="#fff4e5" stroke="#ef6c00" stroke-width="1.5"/>
+  </g>
+  <text x="48" y="54" class="t">Bedside gateway</text>
+  <text x="48" y="72" class="s">(simulator: 24 beds, 1 reading / 5 s)</text>
+  <text x="48" y="100" class="s">• HMAC pseudonym replaces the MRN</text>
+  <text x="48" y="119" class="s">• stamps event time + ingest time</text>
+  <text x="48" y="138" class="s">• clinical events + sensor artefacts</text>
+  <text x="48" y="157" class="s">• ground truth kept off the wire</text>
+
+  <g filter="url(#sh)">
+    <rect x="370" y="28" width="700" height="150" rx="12" fill="#eaf3fd" stroke="#1565c0" stroke-width="1.5"/>
+  </g>
+  <text x="388" y="54" class="t">Stream processor</text>
+  <text x="530" y="54" class="s">consumer group · state is partition-local · scale out ×N</text>
+  <g>
+    <rect x="388" y="72" width="88" height="44" rx="8" fill="#fff" stroke="#90caf9"/>
+    <text x="432" y="92" text-anchor="middle" class="chip">validate</text>
+    <text x="432" y="107" text-anchor="middle" class="ms">→ DLQ</text>
+
+    <rect x="492" y="72" width="104" height="44" rx="8" fill="#fff" stroke="#90caf9"/>
+    <text x="544" y="92" text-anchor="middle" class="chip">patient state</text>
+    <text x="544" y="107" text-anchor="middle" class="ms">windows · EWMA</text>
+
+    <rect x="612" y="72" width="104" height="44" rx="8" fill="#fff" stroke="#90caf9"/>
+    <text x="664" y="92" text-anchor="middle" class="chip">SQI + NEWS2</text>
+    <text x="664" y="107" text-anchor="middle" class="ms">89 features</text>
+
+    <rect x="732" y="72" width="96" height="44" rx="8" fill="#fff" stroke="#90caf9"/>
+    <text x="780" y="92" text-anchor="middle" class="chip">batch model</text>
+    <text x="780" y="107" text-anchor="middle" class="ms">GBM · iForest</text>
+
+    <rect x="844" y="72" width="86" height="44" rx="8" fill="#fff" stroke="#90caf9"/>
+    <text x="887" y="92" text-anchor="middle" class="chip">detectors</text>
+    <text x="887" y="107" text-anchor="middle" class="ms">6 strategies</text>
+
+    <rect x="946" y="72" width="108" height="44" rx="8" fill="#1565c0" stroke="#1565c0"/>
+    <text x="1000" y="92" text-anchor="middle" class="chip" style="fill:#fff">alert manager</text>
+    <text x="1000" y="107" text-anchor="middle" class="ms" style="fill:#d6e6fb">hysteresis</text>
+
+    <path class="line" d="M476,94 H490" marker-end="url(#arr)"/>
+    <path class="line" d="M596,94 H610" marker-end="url(#arr)"/>
+    <path class="line" d="M716,94 H730" marker-end="url(#arr)"/>
+    <path class="line" d="M828,94 H842" marker-end="url(#arr)"/>
+    <path class="line" d="M930,94 H944" marker-end="url(#arr)"/>
+  </g>
+  <text x="388" y="146" class="s">event-time windows · de-dup by sequence number · late data dropped and counted</text>
+  <text x="388" y="164" class="s">micro-batches of up to 1 000 readings, one model call per batch, commit after publish</text>
+
+  <!-- ===== Kafka band ===== -->
+  <g filter="url(#sh)">
+    <rect x="20" y="236" width="1060" height="96" rx="14" fill="#f3f5f7" stroke="#37474f" stroke-width="1.5"/>
+  </g>
+  <text x="36" y="256" class="t" style="font-size:13px">Apache Kafka · KRaft</text>
+  <text x="190" y="256" class="s">topics keyed by patient pseudonym → per-patient ordering</text>
+
+  <g>
+    <rect x="36" y="266" width="196" height="54" rx="9" fill="#fff" stroke="#cfd8dc"/>
+    <rect x="36" y="266" width="6" height="54" rx="3" fill="#1565c0"/>
+    <text x="52" y="288" class="m">vitals.raw</text>
+    <text x="52" y="306" class="ms">6 partitions · 24 h</text>
+
+    <rect x="244" y="266" width="196" height="54" rx="9" fill="#fff" stroke="#cfd8dc"/>
+    <rect x="244" y="266" width="6" height="54" rx="3" fill="#78909c"/>
+    <text x="260" y="288" class="m">ward.patients</text>
+    <text x="260" y="306" class="ms">log-compacted</text>
+
+    <rect x="452" y="266" width="196" height="54" rx="9" fill="#fff" stroke="#cfd8dc"/>
+    <rect x="452" y="266" width="6" height="54" rx="3" fill="#00897b"/>
+    <text x="468" y="288" class="m">vitals.enriched</text>
+    <text x="468" y="306" class="ms">6 partitions · NEWS2 + risk</text>
+
+    <rect x="660" y="266" width="196" height="54" rx="9" fill="#fff" stroke="#cfd8dc"/>
+    <rect x="660" y="266" width="6" height="54" rx="3" fill="#d32f2f"/>
+    <text x="676" y="288" class="m">vitals.alerts</text>
+    <text x="676" y="306" class="ms">3 partitions · 7 days</text>
+
+    <rect x="868" y="266" width="196" height="54" rx="9" fill="#fff" stroke="#cfd8dc"/>
+    <rect x="868" y="266" width="6" height="54" rx="3" fill="#f9a825"/>
+    <text x="884" y="288" class="m">vitals.dlq</text>
+    <text x="884" y="306" class="ms">rejected messages</text>
+  </g>
+
+  <!-- producer / consumer arrows to the band -->
+  <path class="line" d="M180,178 V234" marker-end="url(#arr)"/>
+  <text x="188" y="212" class="lab">produce raw · patients</text>
+
+  <path class="line" d="M470,236 V180" marker-end="url(#arr)"/>
+  <text x="478" y="212" class="lab">consume raw</text>
+
+  <path class="line" d="M880,178 V234" marker-end="url(#arr)"/>
+  <text x="888" y="212" class="lab">produce enriched · alerts · dlq</text>
+
+  <!-- ===== bottom row ===== -->
+  <g filter="url(#sh)">
+    <rect x="30" y="392" width="250" height="140" rx="12" fill="#f5ecfa" stroke="#6a1b9a" stroke-width="1.5"/>
+  </g>
+  <text x="48" y="418" class="t">Storage sink</text>
+  <text x="48" y="440" class="s">own consumer group: storage</text>
+  <text x="48" y="457" class="s">can lag without delaying alerts</text>
+  <text x="48" y="481" class="s">• batched writes (2 000 / 1 s)</text>
+  <text x="48" y="500" class="s">• commit after write</text>
+  <text x="48" y="519" class="s">• idempotent alert upserts</text>
+
+  <g filter="url(#sh)">
+    <rect x="330" y="392" width="290" height="140" rx="12" fill="#e9f6ec" stroke="#2e7d32" stroke-width="1.5"/>
+  </g>
+  <text x="348" y="418" class="t">MongoDB 7</text>
+  <text x="348" y="444" class="m" style="font-size:11.5px">vitals</text>
+  <text x="404" y="444" class="s">time-series · TTL 30 days</text>
+  <text x="348" y="466" class="m" style="font-size:11.5px">alerts</text>
+  <text x="404" y="466" class="s">every transition, _id = alert_id</text>
+  <text x="348" y="488" class="m" style="font-size:11.5px">episodes</text>
+  <text x="420" y="488" class="s">current status + ack</text>
+  <text x="348" y="510" class="m" style="font-size:11.5px">audit</text>
+  <text x="404" y="510" class="s">who acknowledged what, when</text>
+
+  <g filter="url(#sh)">
+    <rect x="670" y="392" width="250" height="140" rx="12" fill="#e4f6f8" stroke="#00838f" stroke-width="1.5"/>
+  </g>
+  <text x="688" y="418" class="t">Ward dashboard</text>
+  <text x="688" y="440" class="s">FastAPI + WebSocket, 1 s ticks</text>
+  <text x="688" y="464" class="s">• live tiles, NEWS2, model risk</text>
+  <text x="688" y="483" class="s">• alert feed with reasons + ack</text>
+  <text x="688" y="502" class="s">• trends from MongoDB</text>
+  <text x="688" y="521" class="s">• latency + alarm-burden KPIs</text>
+
+  <g filter="url(#sh)">
+    <rect x="960" y="410" width="110" height="104" rx="12" fill="#ffffff" stroke="#90a4ae" stroke-width="1.5"/>
+  </g>
+  <circle cx="1015" cy="446" r="13" fill="#00838f"/>
+  <path d="M993,488 q22,-30 44,0" fill="#00838f"/>
+  <text x="1015" y="505" text-anchor="middle" class="s" style="font-weight:600">nurse</text>
+
+  <!-- consume arrows from band to bottom row -->
+  <path class="line" d="M155,334 V390" marker-end="url(#arr)"/>
+  <text x="163" y="366" class="lab">consume raw · alerts · patients</text>
+
+  <path class="line" d="M795,334 V390" marker-end="url(#arr)"/>
+  <text x="803" y="366" class="lab">consume enriched · alerts</text>
+
+  <path class="line" d="M280,462 H328" marker-end="url(#arr)"/>
+  <path class="line" d="M620,462 H668" marker-end="url(#arr)"/>
+  <text x="626" y="454" class="lab">history</text>
+  <path class="line" d="M920,462 H958" marker-end="url(#arr)"/>
+  <path class="line" d="M958,476 H922" marker-end="url(#arr)"/>
+  <text x="922" y="496" class="lab" style="font-size:10px">ack</text>
+</svg>
