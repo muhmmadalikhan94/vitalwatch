@@ -604,13 +604,17 @@ async function loadAudit() {
 // ------------------------------------------------------------ deep links
 
 let hashApplied = false;
+function applyView() {
+  // #view=eval|audit switches tab straight away (those views don't need live data)
+  const view = new URLSearchParams(location.hash.slice(1)).get("view");
+  if (view) $(`.tab[data-view="${CSS.escape(view)}"]`)?.click();
+}
+
 function applyHash() {
-  // #patient=PT-XXXX opens that patient, #patient=top opens the most acute one, #view=eval|audit switches tab
+  // #patient=PT-XXXX opens that patient, #patient=top the most acute one - once live data has arrived
   if (hashApplied) return;
   hashApplied = true;
   const params = new URLSearchParams(location.hash.slice(1));
-  const view = params.get("view");
-  if (view) $(`.tab[data-view="${CSS.escape(view)}"]`)?.click();
   let pid = params.get("patient");
   if (pid === "top") pid = [...state.patients.keys()].sort((a, b) => acuity(b) - acuity(a))[0];
   if (pid && state.patients.has(pid)) openDrawer(pid);
@@ -658,4 +662,5 @@ function wire() {
 }
 
 wire();
+applyView();
 connect();
