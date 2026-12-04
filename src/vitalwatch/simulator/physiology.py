@@ -118,15 +118,24 @@ EVENTS: dict[str, dict] = {
     },
 }
 
-# --- sensor artefacts -----------------------------------------------------------
-# rate is per patient per hour, duration in seconds
+# --- sensor artefacts and non-actionable physiology ----------------------------------
+# rate is per patient per hour, duration in seconds.
+#
+# The first five are abrupt sensor faults - a signal-quality check catches
+# most of them. The last two are the hard cases that make alarm fatigue a
+# real problem: a slowly drifting SpO2 from poor peripheral perfusion (cold
+# hands, a loose clip) looks just like a desaturation, and a patient walking
+# to the bathroom or coughing really does have a fast heart rate for a few
+# minutes - it is true, but nobody needs to come running.
 
 ARTIFACTS: dict[str, dict] = {
-    "spo2_probe_off": {"rate": 1.5, "duration": (5, 40)},
-    "motion": {"rate": 1.5, "duration": (5, 25)},
-    "nibp_cuff": {"rate": 0.6, "duration": (0, 0)},
-    "lead_off": {"rate": 0.4, "duration": (10, 90)},
-    "temp_probe": {"rate": 0.25, "duration": (60, 300)},
+    "spo2_probe_off": {"rate": 1.5, "duration": (5, 40), "group": "sensor"},
+    "motion": {"rate": 1.5, "duration": (5, 25), "group": "sensor"},
+    "nibp_cuff": {"rate": 0.6, "duration": (0, 0), "group": "sensor"},
+    "lead_off": {"rate": 0.4, "duration": (10, 90), "group": "sensor"},
+    "temp_probe": {"rate": 0.25, "duration": (60, 300), "group": "sensor"},
+    "low_perfusion": {"rate": 0.5, "duration": (120, 480), "group": "sensor"},
+    "exertion": {"rate": 0.4, "duration": (120, 420), "group": "non-actionable"},
 }
 
 

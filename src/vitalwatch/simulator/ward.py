@@ -174,6 +174,15 @@ class WardSimulator:
             params = {"sbp": sign * float(r.uniform(35, 60)), "dbp": sign * float(r.uniform(18, 32))}
         elif kind == "temp_probe":
             params = {"temp": float(r.uniform(33.0, 34.8))}
+        elif kind == "low_perfusion":
+            params = {"spo2": float(r.uniform(6, 12)), "ramp": float(r.uniform(30, 90))}
+        elif kind == "exertion":
+            params = {
+                "hr": float(r.uniform(18, 35)),
+                "rr": float(r.uniform(4, 8)),
+                "sbp": float(r.uniform(8, 20)),
+                "ramp": float(r.uniform(45, 90)),
+            }
         art = ActiveArtifact(kind=kind, start=t, end=t + dur, params=params)
         self.artifacts[i].append(art)
         self.artifact_log.append(
@@ -206,6 +215,12 @@ class WardSimulator:
                     vals[v] = None
             elif art.kind == "temp_probe":
                 vals["temp"] = p["temp"] + jitter(0, 0.1)
+            elif art.kind in ("low_perfusion", "exertion"):
+                ramp = p["ramp"]
+                k = smoothstep((t - art.start) / ramp) * smoothstep((art.end - t) / ramp)
+                for v in ("hr", "spo2", "rr", "sbp"):
+                    if v in p and vals[v] is not None:
+                        vals[v] = vals[v] + (-p[v] if v == "spo2" else p[v]) * k
         self.artifacts[i] = [a for a in active if a.end > t]
         return True
 
