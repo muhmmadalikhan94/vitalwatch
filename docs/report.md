@@ -280,20 +280,29 @@ down-sample inside the database with an aggregation pipeline (`$dateTrunc` + `$a
 
 A single-page "central station" served by FastAPI. A background consumer feeds an in-memory
 hub; every second the hub pushes one compact update (changed patients + KPIs) over a
-WebSocket; alerts are pushed immediately.
+WebSocket; alerts are pushed immediately. The visual design follows a community health
+monitoring UI kit - near-black canvas, soft gradient cards, glowing bar charts and ring
+gauges - adapted to clinical content and built without any front-end framework or build step.
 
-* **Bed tiles** - HR, SpO2, BP, RR, temperature, MAP, NEWS2 badge (coloured by NEWS2 band),
-  model risk bar, a 15-minute HR/SpO2 sparkline, and the active alert. Tiles glow by severity
-  and pulse while unacknowledged. Values beyond limits are flagged ▲ / ▲▲.
-* **Alert feed** - active alerts sorted unacknowledged-first by severity, each with its reasons;
-  a log view of every transition.
-* **Patient drawer** - 30 min / 1 h / 3 h trends from MongoDB with normal ranges shaded and alert
-  episodes overlaid, current values against the patient's usual values, and the alert history.
-* **Acknowledgement** - staff ID and an optional note, written to the audit trail.
-* **KPIs** - patients, active / unacknowledged alerts, throughput, gateway-to-screen latency
-  (p50 / p95), and *alarm burden*: alerts raised versus what the naive bedside threshold would
-  have sounded (the processor runs it in shadow mode).
-* **Evaluation and Audit tabs** - the test-ward results and the acknowledgement log.
+![Ward dashboard](images/dashboard.png)
+
+* **Header** - greeting, monitor time, uptime and an *alarms avoided* ring: the share of alarms
+  that naive bedside thresholds would have raised but VitalWatch did not (the processor runs the
+  threshold detector in shadow mode to measure this live).
+* **Metric cards** - patients and throughput, active alerts by severity, gateway-to-screen alert
+  latency (p50 / p95) and unacknowledged alerts, each with a live 36-second bar chart.
+* **Ward pulse** - an orb whose glow follows the worst active alert, the number of patients needing
+  attention, median NEWS2, and how many patients sit in each NEWS2 band.
+* **Bed cards** - HR, SpO2, BP, RR, temperature and MAP (values beyond limits flagged ▲ / ▲▲), a
+  NEWS2 ring gauge coloured by band, model risk, glowing HR bars with the SpO2 trace over 15
+  minutes, and the active alert. Cards glow by severity and pulse while unacknowledged.
+* **Alert feed** - active alerts sorted unacknowledged-first by severity, each with its reasons and
+  an *Acknowledge* button (staff ID + note, written to the audit trail); a log of every transition.
+* **Patient drawer** - a large NEWS2 gauge, current values against the patient's *usual* values, and
+  30 min / 1 h / 3 h trends from MongoDB with normal ranges shaded and alert episodes overlaid.
+* **Evaluation and Audit views** - the test-ward results and the acknowledgement log.
+
+![Patient drawer](images/patient.png)
 
 ## 8. Evaluation
 

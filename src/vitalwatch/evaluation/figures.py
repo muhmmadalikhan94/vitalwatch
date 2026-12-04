@@ -108,10 +108,14 @@ def render(data: dict, fig_dir: Path = DOCS / "figures") -> list[dict]:
             pts = data["sweeps"].get(key) or []
             ax.plot([max(p["fa_pd"], 0.01) for p in pts], [100 * p["recall"] for p in pts], "-o",
                     color=PALETTE[key], ms=3.5, lw=1.4, label=label, alpha=0.9)
-        for n in names:
-            x, r = max(det[n]["fa_pd"], 0.01), 100 * det[n]["recall"]
+        pts = {n: (max(det[n]["fa_pd"], 0.01), 100 * det[n]["recall"]) for n in names}
+        for n, (x, r) in pts.items():
             ax.scatter(x, r, s=70, color=PALETTE.get(n, "#555"), edgecolor="black", zorder=5)
-            ax.annotate(n, (x, r), textcoords="offset points", xytext=(6, -11), fontsize=8.5)
+            # if another point sits close by and to the right, put this label on the left
+            crowded = any(m != n and abs(np.log10(px) - np.log10(x)) < 0.35 and abs(pr - r) < 0.4 and px > x
+                          for m, (px, pr) in pts.items())
+            ax.annotate(n, (x, r), textcoords="offset points", xytext=(-8, -12) if crowded else (6, -11),
+                        ha="right" if crowded else "left", fontsize=8.5)
         ax.set_xscale("log")
         ax.set_xlabel("false alarms per patient-day (log; 0 drawn at 0.01)")
         ax.set_ylabel("events detected (%)")

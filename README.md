@@ -113,6 +113,12 @@ processor - per-patient windows, baselines and alert episodes need no locking, a
 processor scales out by adding consumers. Details, delivery guarantees and failure modes:
 [`docs/architecture.md`](docs/architecture.md).
 
+## The dashboard
+
+| Patient drawer - NEWS2 gauge, values vs. usual, trends with alert episodes | Evaluation view - the test-ward results, live in the app |
+|---|---|
+| ![Patient drawer](docs/images/patient.png) | ![Evaluation view](docs/images/evaluation.png) |
+
 ## How it works
 
 | Stage | What happens | Code |
