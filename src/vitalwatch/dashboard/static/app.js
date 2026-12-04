@@ -345,6 +345,7 @@ function handle(msg) {
     arrangeGrid();
     renderFeed();
     renderKpis();
+    applyHash();
   } else if (msg.type === "tick") {
     state.stats = msg.stats;
     for (const [pid, upd] of Object.entries(msg.updates)) {
@@ -598,6 +599,21 @@ async function loadAudit() {
   $("#audit-table tbody").innerHTML = rows.length
     ? rows.map((a) => `<tr><td>${new Date(a.ts * 1000).toLocaleString()}</td><td>${esc(a.actor)}</td><td>${esc(a.action)}</td><td>${esc(a.patient_id)}</td><td><code>${esc(a.episode_id.slice(0, 8))}</code></td><td style="text-align:left;white-space:normal">${esc(a.note)}</td></tr>`).join("")
     : '<tr><td colspan="6" class="muted" style="text-align:center">Nothing acknowledged yet.</td></tr>';
+}
+
+// ------------------------------------------------------------ deep links
+
+let hashApplied = false;
+function applyHash() {
+  // #patient=PT-XXXX opens that patient, #patient=top opens the most acute one, #view=eval|audit switches tab
+  if (hashApplied) return;
+  hashApplied = true;
+  const params = new URLSearchParams(location.hash.slice(1));
+  const view = params.get("view");
+  if (view) $(`.tab[data-view="${CSS.escape(view)}"]`)?.click();
+  let pid = params.get("patient");
+  if (pid === "top") pid = [...state.patients.keys()].sort((a, b) => acuity(b) - acuity(a))[0];
+  if (pid && state.patients.has(pid)) openDrawer(pid);
 }
 
 // ------------------------------------------------------------------ wiring
