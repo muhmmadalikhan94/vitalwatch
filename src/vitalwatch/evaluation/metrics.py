@@ -56,6 +56,7 @@ class DetectorMetrics:
     delays: list[float]
     false_by_cause: dict[str, int]
     per_kind: dict[str, KindMetrics]
+    false_by_category: dict[str, int] = field(default_factory=dict)
 
     @property
     def missed(self) -> int:
@@ -98,6 +99,7 @@ class DetectorMetrics:
             "delay_p90_s": r(self.delay(90), 1),
             "delay_mean_s": r(float(np.mean(self.delays)) if self.delays else float("nan"), 1),
             "false_by_cause": dict(self.false_by_cause),
+            "false_by_category": dict(self.false_by_category),
             "per_kind": {k: v.to_dict() for k, v in sorted(self.per_kind.items())},
         }
 
@@ -127,6 +129,7 @@ def score(
     first_hit: dict[int, float] = {}
     true_alarms = 0
     false_by_cause: dict[str, int] = defaultdict(int)
+    false_by_category: dict[str, int] = defaultdict(int)
 
     for a in raised:
         lst = ev_by_patient.get(a.patient_id, [])
@@ -154,6 +157,16 @@ def score(
                 if overlap >= 0 and overlap >= best:
                     cause, best = art.kind, overlap
             false_by_cause[cause] += 1
+            label = a.category
+            if a.category == "deterioration" and a.reasons:
+                first = a.reasons[0]
+                if first.startswith("NEWS2"):
+                    label = "deterioration (NEWS2)"
+                elif "model risk" in first:
+                    label = "deterioration (model)"
+                else:
+                    label = "deterioration (baseline drift)"
+            false_by_category[label] += 1
 
     per_kind: dict[str, KindMetrics] = defaultdict(KindMetrics)
     delays = []
@@ -177,6 +190,7 @@ def score(
         delays=delays,
         false_by_cause=dict(false_by_cause),
         per_kind=dict(per_kind),
+        false_by_category=dict(false_by_category),
     )
 
 
