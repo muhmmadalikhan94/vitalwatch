@@ -22,7 +22,8 @@ kafka = ["confluent-kafka>=2.4"]
 mongo = ["pymongo>=4.7"]
 eval = ["matplotlib>=3.8"]
 dev = ["pytest>=8", "httpx>=0.27"]
-all = ["vitalwatch[kafka,mongo,eval,dev]"]
+docs = ["markdown>=3.5"]
+all = ["vitalwatch[kafka,mongo,eval,dev,docs]"]
 
 [project.scripts]
 vitalwatch = "vitalwatch.cli:main"
