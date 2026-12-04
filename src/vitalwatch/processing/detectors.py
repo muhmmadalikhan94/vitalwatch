@@ -28,6 +28,7 @@ import numpy as np
 
 from ..schemas import VitalReading
 from .features import describe, top_deviations
+from .quality import trusted
 from .state import PatientState
 
 
@@ -49,6 +50,7 @@ class Context:
     news2_parts: dict
     p_ml: float = math.nan
     p_iforest: float = math.nan
+    rule_findings: list | None = None  # cached so threshold sweeps can replay without state
 
 
 # category, signal, direction, alarm limit, severe limit
@@ -119,11 +121,13 @@ class ThresholdDetector(Detector):
 
 
 class WindowRuleDetector(Detector):
-    """Persistence rules on sliding windows + NEWS2 on window means.
+    """Persistence rules on sliding windows + NEWS2 on window medians.
 
-    A limit breach only counts if the 60 s window *mean* is beyond the limit
-    and at least ``persistence`` of the samples in the window agree. Temperature
-    changes slowly and its probe is easily dislodged, so it uses the 5 min window.
+    A limit breach only counts if the 60 s window *median* is beyond the
+    limit, at least ``persistence`` of the samples in the window agree, and
+    the signal passes the quality check (no physiologically impossible
+    jumps in the window). Temperature changes slowly and its probe is easily
+    dislodged, so it uses the 5 min window.
     """
 
     name = "rules"
@@ -136,14 +140,22 @@ class WindowRuleDetector(Detector):
         self.min_samples = min_samples
 
     def evaluate(self, ctx: Context) -> list[Finding]:
+        if ctx.rule_findings is not None:
+            return [Finding(f.category, f.severity, f.score, list(f.reasons)) for f in ctx.rule_findings]
+        out = self._evaluate(ctx)
+        ctx.rule_findings = [Finding(f.category, f.severity, f.score, list(f.reasons)) for f in out]
+        return out
+
+    def _evaluate(self, ctx: Context) -> list[Finding]:
         r, st = ctx.reading, ctx.state
         out = []
         for cat, sig, d, alarm, severe in LIMITS:
-            w = st.long[sig] if sig == "temp" else st.short[sig]
-            if len(w) < self.min_samples:
+            long = sig == "temp"
+            w = st.long[sig] if long else st.short[sig]
+            if len(w) < self.min_samples or not trusted(st, sig, long):
                 continue
             alarm, severe = _limits_for(r, sig, alarm, severe)
-            m = w.mean
+            m = w.median
             if not _beyond(m, d, alarm):
                 continue
             frac = w.fraction(lambda v: _beyond(v, d, alarm))
@@ -186,8 +198,10 @@ class BaselineDetector(Detector):
             sw, lw = st.short[sig], st.long[sig]
             if not b.ready or len(sw) < 6 or len(lw) < 24:
                 continue
-            zs = (sw.mean - b.mean) / b.sd
-            zl = (lw.mean - b.mean) / b.sd
+            if not (trusted(st, sig) and trusted(st, sig, long=True)):
+                continue
+            zs = (sw.median - b.mean) / b.sd
+            zl = (lw.median - b.mean) / b.sd
             if direction:
                 zs, zl = zs * direction, zl * direction
             else:

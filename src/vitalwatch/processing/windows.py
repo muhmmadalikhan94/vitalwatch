@@ -21,7 +21,7 @@ _REBASE_EVERY = 4096
 
 class SlidingWindow:
     __slots__ = (
-        "span", "items", "_max", "_min", "_jump", "_prev",
+        "span", "items", "_max", "_min", "_jump", "_prev", "_med",
         "n", "sv", "svv", "st", "stt", "stv", "t_ref", "v_ref", "_ops",
     )
 
@@ -32,6 +32,7 @@ class SlidingWindow:
         self._min: deque[tuple[float, float]] = deque()
         self._jump: deque[tuple[float, float]] = deque()
         self._prev: float | None = None
+        self._med: float | None = None
         self.n = 0
         self.sv = self.svv = self.st = self.stt = self.stv = 0.0
         self.t_ref: float | None = None
@@ -46,6 +47,7 @@ class SlidingWindow:
         t = ts - self.t_ref
         v = value - self.v_ref
         self.items.append((ts, value))
+        self._med = None
         self.n += 1
         self.sv += v
         self.svv += v * v
@@ -80,6 +82,7 @@ class SlidingWindow:
         items = self.items
         while items and items[0][0] <= cutoff:
             ts, value = items.popleft()
+            self._med = None
             t = ts - self.t_ref
             v = value - self.v_ref
             self.n -= 1
@@ -145,6 +148,19 @@ class SlidingWindow:
     @property
     def max_jump(self) -> float:
         return self._jump[0][1] if self._jump else 0.0
+
+    @property
+    def median(self) -> float:
+        """Robust centre. O(n log n) but n is small (12 / 60 samples) and cached."""
+        if self._med is not None:
+            return self._med
+        n = len(self.items)
+        if not n:
+            return math.nan
+        vals = sorted(v for _, v in self.items)
+        mid = n // 2
+        self._med = vals[mid] if n % 2 else 0.5 * (vals[mid - 1] + vals[mid])
+        return self._med
 
     @property
     def last(self) -> float:

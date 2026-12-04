@@ -17,9 +17,10 @@ import numpy as np
 
 from ..schemas import UNITS, VITAL_LABELS
 from .news2 import news2
+from .quality import robust, trusted
 from .state import SIGNALS, PatientState
 
-STATS = ("last", "s_mean", "s_std", "s_min", "s_max", "l_mean", "l_std", "l_slope", "dev", "l_dev", "jump")
+STATS = ("last", "s_mean", "s_std", "s_min", "s_max", "l_mean", "l_std", "l_slope", "dev", "l_dev", "jump", "s_med")
 FEATURE_NAMES: list[str] = [f"{s}_{k}" for s in SIGNALS for k in STATS] + [
     "news2",
     "missing_frac",
@@ -32,15 +33,17 @@ _NAN = math.nan
 
 
 def windowed_news2(state: PatientState, r) -> tuple[int, dict[str, int]]:
-    """NEWS2 on 60 s window means rather than on a single (possibly bogus) reading."""
-    sh = state.short
-    temp = state.long["temp"].mean if len(state.long["temp"]) else _NAN
+    """NEWS2 on robust window medians rather than on a single (possibly bogus) reading.
+
+    Signals that fail the quality check are treated as unknown (scored 0)
+    instead of being scored on artefact values.
+    """
     return news2(
-        hr=sh["hr"].mean if len(sh["hr"]) else None,
-        spo2=sh["spo2"].mean if len(sh["spo2"]) else None,
-        rr=sh["rr"].mean if len(sh["rr"]) else None,
-        sbp=sh["sbp"].mean if len(sh["sbp"]) else None,
-        temp=None if math.isnan(temp) else temp,
+        hr=robust(state, "hr"),
+        spo2=robust(state, "spo2"),
+        rr=robust(state, "rr"),
+        sbp=robust(state, "sbp"),
+        temp=robust(state, "temp", long=True),
         on_oxygen=r.on_oxygen,
         consciousness=r.consciousness,
         scale=r.spo2_scale,
@@ -74,6 +77,7 @@ def extract(state: PatientState, r, vals: dict[str, float | None], news2_total: 
         else:
             out[i + 8] = out[i + 9] = _NAN
         out[i + 10] = sw.max_jump
+        out[i + 11] = sw.median if len(sw) else _NAN
         i += len(STATS)
     out[i] = news2_total
     out[i + 1] = state.missing.mean if len(state.missing) else 0.0
@@ -93,17 +97,20 @@ def describe(signal: str, value: float) -> str:
 
 def top_deviations(state: PatientState, k: int = 3, min_z: float = 2.0) -> list[str]:
     """Human-readable explanation: which signals are furthest from this patient's normal."""
+    if state is None:  # offline threshold sweeps replay without state
+        return []
     scored = []
     for s in SIGNALS:
         if s == "dbp":
             continue
         b = state.baseline[s]
         w = state.short[s]
-        if not b.ready or not len(w):
+        if not b.ready or not len(w) or not trusted(state, s):
             continue
-        z = (w.mean - b.mean) / b.sd
+        now = w.median
+        z = (now - b.mean) / b.sd
         if abs(z) >= min_z:
-            scored.append((abs(z), s, w.mean, b.mean, z))
+            scored.append((abs(z), s, now, b.mean, z))
     scored.sort(reverse=True)
     reasons = []
     for _, s, now, base, z in scored[:k]:
