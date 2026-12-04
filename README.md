@@ -1,5 +1,126 @@
+<div align="center">
+
 # VitalWatch
 
-A real-time patient monitoring system with stream processing, anomaly detection and NoSQL storage.
+**A real-time patient monitoring system with stream processing, anomaly detection and NoSQL storage**
 
-Work in progress.
+![python](https://img.shields.io/badge/python-3.10%2B-3776ab)
+![kafka](https://img.shields.io/badge/Apache%20Kafka-KRaft-231f20)
+![mongodb](https://img.shields.io/badge/MongoDB-time--series-47a248)
+![tests](https://img.shields.io/badge/tests-pytest-0a9edc)
+![license](https://img.shields.io/badge/license-MIT-lightgrey)
+
+![VitalWatch central station](docs/images/dashboard.png)
+
+</div>
+
+VitalWatch streams vital signs (heart rate, SpO₂, respiratory rate, blood pressure,
+temperature) for a whole ward through Apache Kafka, detects deterioration with **event-time
+sliding windows**, **per-patient state** and a **trained model**, raises explained alerts on a
+**separate topic**, stores every reading and alert in **MongoDB time-series collections**, and
+shows everything on a live **ward dashboard**. It then measures what clinicians care about:
+**how late** alerts are, **how many are false**, and **how many real events are missed**.
+
+> The core problem is alarm fatigue: 72-99 % of bedside monitor alarms are false or
+> non-actionable, so staff stop listening. VitalWatch's goal was to cut that burden by orders
+> of magnitude **without** missing deterioration.
+
+<!-- RESULTS -->
+
+## Quick start
+
+### 1 - One command, no Docker (in-memory Kafka + MongoDB)
+
+```bash
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+pip install -e ".[all]"
+vitalwatch demo --open
+```
+
+The dashboard opens at <http://localhost:8000> with 24 simulated patients at 10× speed. Every
+component is the real code - the demo only swaps Kafka and MongoDB for in-memory
+implementations of the same interfaces (a partitioned log with consumer-group offsets and a
+document store).
+
+### 2 - The full stack (Kafka, MongoDB, Kafka UI, four services)
+
+```bash
+docker compose up --build
+```
+
+| URL | What |
+|---|---|
+| <http://localhost:8000> | ward dashboard |
+| <http://localhost:8080> | Kafka UI - topics, partitions, consumer lag, live messages |
+| `mongodb://localhost:27017` | MongoDB (`vitalwatch` database) |
+
+Scale the stream processor horizontally - Kafka rebalances patients across replicas:
+
+```bash
+docker compose up --scale processor=3
+```
+
+### 3 - Reproduce the results
+
+```bash
+pytest                          # unit + end-to-end tests
+vitalwatch train                # training data, models, thresholds, model card (~13 min)
+vitalwatch evaluate             # held-out test ward -> docs/evaluation.md + figures (~10 min)
+vitalwatch bench --bus memory   # live end-to-end latency (or --bus kafka against the stack)
+```
+
+Everything is seeded, so the same commands regenerate the same cohorts, model and tables.
+
+## Architecture
+
+![Architecture](docs/figures/architecture.svg)
+
+| Topic | Key | Purpose |
+|---|---|---|
+| `vitals.raw` | patient | readings from the bedside gateway (6 partitions) |
+| `vitals.alerts` | patient | **alert transitions only** - raised / escalated / resolved, with reasons |
+| `vitals.enriched` | patient | readings + NEWS2 + model risk, for the dashboard |
+| `vitals.dlq` | - | malformed or physiologically impossible messages |
+| `ward.patients` | patient | pseudonymous patient metadata, log-compacted |
+
+Keying by patient puts each patient's readings in order on one partition, consumed by one
+processor - per-patient windows, baselines and alert episodes need no locking, and the
+processor scales out by adding consumers. Details, delivery guarantees and failure modes:
+[`docs/architecture.md`](docs/architecture.md).
+
+## How it works
+
+| Stage | What happens | Code |
+|---|---|---|
+| **Simulate** | 24-48 patients with personal baselines (COPD patients on SpO₂ scale 2), 8 kinds of clinical deterioration with realistic onsets, and 7 kinds of artefact - including the hard ones: slow low-perfusion SpO₂ drift and real-but-harmless exertion. Ground truth never goes on the wire. | [`simulator/`](src/vitalwatch/simulator) |
+| **Replay** | Stream recorded / public data from CSV through the same pipeline | [`replay_service.py`](src/vitalwatch/services/replay_service.py) |
+| **Window** | 60 s and 5 min event-time windows per signal, O(1) mean/SD/slope, monotonic-deque min/max/jump | [`windows.py`](src/vitalwatch/processing/windows.py) |
+| **State** | Per-patient learned baseline (gated EWMA), de-duplication, late-data handling | [`state.py`](src/vitalwatch/processing/state.py) |
+| **Quality** | Physiologically impossible jumps mark a signal untrusted; NEWS2 on window medians | [`quality.py`](src/vitalwatch/processing/quality.py), [`news2.py`](src/vitalwatch/processing/news2.py) |
+| **Detect** | 6 detectors from bedside thresholds to a hybrid of clinical rules + gradient-boosted model + NEWS2 ≥ 7 safety net | [`detectors.py`](src/vitalwatch/processing/detectors.py) |
+| **Alert** | Debounce, hysteresis, escalation, cooldown (emergencies break through) → `vitals.alerts` | [`alerting.py`](src/vitalwatch/processing/alerting.py) |
+| **Learn** | 89 streaming features, cohort-split training, event-level threshold selection, model card | [`ml/`](src/vitalwatch/ml), [`MODEL_CARD.md`](models/MODEL_CARD.md) |
+| **Store** | MongoDB time-series vitals with TTL, idempotent alert upserts, episodes, audit trail | [`mongo.py`](src/vitalwatch/storage/mongo.py) |
+| **Show** | Central-station dashboard: live tiles, alert feed, trends, acknowledgements, KPIs | [`dashboard/`](src/vitalwatch/dashboard) |
+| **Measure** | Event-level recall, false alarms per patient-day, detection delay, live latency | [`evaluation/`](src/vitalwatch/evaluation) |
+
+## Documentation
+
+* 📄 **[Project report](docs/report.md)** ([PDF](docs/VitalWatch_Report.pdf)) - design, evaluation, privacy and ethics
+* 📊 [Evaluation results](docs/evaluation.md) - every table and figure, generated by `vitalwatch evaluate`
+* 🏗️ [Architecture](docs/architecture.md) - topics, state, delivery guarantees, failure modes, storage model
+* 🔒 [Privacy and ethics](docs/privacy-and-ethics.md)
+* 🧠 [Model card](models/MODEL_CARD.md)
+
+## Privacy and ethics, in short
+
+Real identifiers never enter the stream (HMAC pseudonyms at the gateway); messages carry only
+what alerting needs; raw vitals expire after 30 days; demographics are deliberately excluded
+from the model; every acknowledgement is audited; and a NEWS2 ≥ 7 emergency can never be
+silenced by the model. The model has only ever seen simulated patients, pulse oximetry is
+known to be biased by skin pigmentation, and **this is not a medical device** - all of which
+is discussed in [§9 of the report](docs/report.md#9-privacy-and-ethics).
+
+## License
+
+MIT - see [LICENSE](LICENSE). Not for clinical use.
