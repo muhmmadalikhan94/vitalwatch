@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VitalWatch · Central Station</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e1620'/%3E%3Cpath d='M4 17h6l3-7 4 13 3-9 2 3h6' fill='none' stroke='%233ddc84' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 17h6l3-7 4 13 3-9 2 3h8" /></svg>
+      <div>
+        <strong>VitalWatch</strong>
+        <small id="ward-name">Ward W1 · Central station</small>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-view="ward" role="tab">Ward</button>
+      <button class="tab" data-view="eval" role="tab">Evaluation</button>
+      <button class="tab" data-view="audit" role="tab">Audit</button>
+    </nav>
+    <div class="status">
+      <div class="clock"><span id="clock">--:--:--</span><small>monitor time</small></div>
+      <span id="conn" class="conn">connecting</span>
+    </div>
+  </header>
+
+  <section class="kpis" id="kpis">
+    <div class="kpi"><label>Patients monitored</label><b id="k-patients">–</b><small id="k-readings">– readings</small></div>
+    <div class="kpi"><label>Active alerts</label><b id="k-active">–</b><small id="k-sev" class="sevchips"></small></div>
+    <div class="kpi"><label>Unacknowledged</label><b id="k-unack">–</b><small>awaiting a nurse</small></div>
+    <div class="kpi"><label>Throughput</label><b id="k-rate">–</b><small>readings / second</small></div>
+    <div class="kpi"><label>Alert latency (to screen)</label><b id="k-lat">–</b><small id="k-lat2">p50 · p95</small></div>
+    <div class="kpi wide"><label>Alarm burden vs. bedside thresholds</label><b id="k-supp">–</b><small id="k-supp2">–</small></div>
+  </section>
+
+  <main id="view-ward" class="view ward">
+    <section class="board">
+      <div class="toolbar">
+        <div class="seg" id="sort">
+          <button data-sort="bed" class="on">By bed</button>
+          <button data-sort="acuity">By acuity</button>
+        </div>
+        <label class="check"><input type="checkbox" id="only-alerting"> only patients with alerts</label>
+        <div class="legend">
+          <span class="lg hr">HR</span><span class="lg spo2">SpO₂</span><span class="lg bp">BP</span><span class="lg rr">RR</span><span class="lg temp">Temp</span>
+        </div>
+      </div>
+      <div id="grid" class="grid" aria-live="polite"></div>
+    </section>
+    <aside class="feed">
+      <div class="feed-head">
+        <h2>Alerts</h2>
+        <div class="seg" id="feed-mode">
+          <button data-feed="active" class="on">Active</button>
+          <button data-feed="log">Log</button>
+        </div>
+      </div>
+      <div id="feed-list" class="feed-list"></div>
+    </aside>
+  </main>
+
+  <main id="view-eval" class="view eval hidden">
+    <div id="eval-body" class="eval-body"><p class="muted">Loading evaluation…</p></div>
+  </main>
+
+  <main id="view-audit" class="view audit hidden">
+    <h2>Acknowledgement audit trail</h2>
+    <p class="muted">Every acknowledgement is stored with who, when and why — accountability is part of the design, not an afterthought.</p>
+    <table class="table" id="audit-table"><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Patient</th><th>Episode</th><th>Note</th></tr></thead><tbody></tbody></table>
+  </main>
+
+  <div id="drawer" class="drawer hidden" aria-hidden="true">
+    <div class="drawer-backdrop" data-close></div>
+    <section class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="d-title">
+      <header class="drawer-head">
+        <div>
+          <h2 id="d-title">Bed –</h2>
+          <p id="d-sub" class="muted"></p>
+        </div>
+        <div class="seg" id="d-range">
+          <button data-min="30">30 min</button>
+          <button data-min="60" class="on">1 h</button>
+          <button data-min="180">3 h</button>
+        </div>
+        <button class="icon" data-close aria-label="Close">✕</button>
+      </header>
+      <div id="d-now" class="d-now"></div>
+      <div id="d-charts" class="d-charts"></div>
+      <h3>Alert episodes</h3>
+      <div id="d-alerts" class="d-alerts"></div>
+    </section>
+  </div>
+
+  <div id="ack-dialog" class="modal hidden">
+    <form class="modal-card" id="ack-form">
+      <h3>Acknowledge alert</h3>
+      <p id="ack-what" class="muted"></p>
+      <label>Your staff ID<input name="by" required maxlength="64" placeholder="e.g. RN-0412" autocomplete="off"></label>
+      <label>Note <span class="muted">(optional)</span><textarea name="note" maxlength="500" rows="3" placeholder="e.g. reviewed at bedside, probe re-sited"></textarea></label>
+      <div class="modal-actions">
+        <button type="button" class="ghost" data-cancel>Cancel</button>
+        <button type="submit" class="primary">Acknowledge</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="assertive"></div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
