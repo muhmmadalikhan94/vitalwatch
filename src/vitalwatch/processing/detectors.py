@@ -3,15 +3,29 @@
 Every detector looks at the current :class:`Context` (the reading, the
 patient's windows/baseline, the feature vector and model scores) and returns
 zero or more :class:`Finding` objects - "this patient currently looks
-hypoxaemic, severity 2, because ...". Detectors are stateless; *when* a
-finding turns into an alert (persistence, hysteresis, cooldown) is decided
-by :class:`~vitalwatch.processing.alerting.AlertManager`, which is the same
-for every detector so that the comparison between them is fair.
+hypoxaemic, severity 2, because ...". *When* a finding turns into an alert
+(persistence, hysteresis, cooldown) is decided by
+:class:`~vitalwatch.processing.alerting.AlertManager`, which is the same for
+every detector so that the comparison between them is fair.
+
+Two-phase protocol
+------------------
+``observe(ctx)``  runs immediately after *this* reading updated the patient
+                  state, and caches whatever it needs from the state on the
+                  context (rule findings, baseline findings, explanations).
+``evaluate(ctx)`` runs after the micro-batch has been scored by the model and
+                  must only use the cached snapshot plus model scores.
+
+Without this split, a detector evaluated after a whole micro-batch would see
+the patient's *later* readings from the same batch - look-ahead that would
+flatter the offline evaluation and, live, change behaviour whenever Kafka
+delivers a backlog. The split also lets threshold sweeps replay detectors
+from cached contexts without any patient state.
 
 Detectors, from naive to ours:
 
 ``threshold``  single-reading limit check, like a default bedside monitor
-``rules``      windowed + persistence rules and windowed NEWS2
+``rules``      windowed + persistence rules with a signal-quality gate, and windowed NEWS2
 ``baseline``   deviation from the patient's own learned normal (stateful)
 ``iforest``    unsupervised Isolation Forest on the feature vector
 ``ml``         supervised gradient-boosted trees on the feature vector
@@ -39,18 +53,24 @@ class Finding:
     score: float
     reasons: list[str] = field(default_factory=list)
 
+    def copy(self) -> "Finding":
+        return Finding(self.category, self.severity, self.score, list(self.reasons))
+
 
 @dataclass(slots=True)
 class Context:
     reading: VitalReading
-    state: PatientState
-    vals: dict
-    features: np.ndarray
+    state: PatientState | None
+    vals: dict | None
+    features: np.ndarray | None
     news2: int
-    news2_parts: dict
+    news2_parts: dict | None
     p_ml: float = math.nan
     p_iforest: float = math.nan
-    rule_findings: list | None = None  # cached so threshold sweeps can replay without state
+    # snapshots cached by observe() - valid for this reading only
+    rule_findings: list | None = None
+    baseline_findings: list | None = None
+    deviations: list | None = None
 
 
 # category, signal, direction, alarm limit, severe limit
@@ -80,11 +100,20 @@ def _beyond(value: float, direction: str, limit: float) -> bool:
     return value > limit if direction == ">" else value < limit
 
 
+def _explain(ctx: Context) -> list[str]:
+    if ctx.deviations is None:
+        ctx.deviations = top_deviations(ctx.state)
+    return list(ctx.deviations)
+
+
 class Detector:
     name = "base"
     raise_after = 2  # consecutive positive evaluations before an alert is raised
     clear_after = 6  # consecutive negative evaluations before it resolves
     cooldown = 300.0  # seconds after resolving before the same category can re-alert
+
+    def observe(self, ctx: Context) -> None:
+        """Cache what evaluate() needs from patient state. Default: nothing."""
 
     def evaluate(self, ctx: Context) -> list[Finding]:
         raise NotImplementedError
@@ -108,9 +137,10 @@ class ThresholdDetector(Detector):
 
     def evaluate(self, ctx: Context) -> list[Finding]:
         r = ctx.reading
+        vals = ctx.vals if ctx.vals is not None else r.vitals()
         out = []
         for cat, sig, d, alarm, severe in LIMITS:
-            v = ctx.vals.get(sig)
+            v = vals.get(sig)
             if v is None:
                 continue
             alarm, severe = _limits_for(r, sig, alarm, severe)
@@ -139,14 +169,16 @@ class WindowRuleDetector(Detector):
         self.persistence = persistence
         self.min_samples = min_samples
 
-    def evaluate(self, ctx: Context) -> list[Finding]:
-        if ctx.rule_findings is not None:
-            return [Finding(f.category, f.severity, f.score, list(f.reasons)) for f in ctx.rule_findings]
-        out = self._evaluate(ctx)
-        ctx.rule_findings = [Finding(f.category, f.severity, f.score, list(f.reasons)) for f in out]
-        return out
+    def observe(self, ctx: Context) -> None:
+        if ctx.rule_findings is None:
+            ctx.rule_findings = self._findings(ctx)
 
-    def _evaluate(self, ctx: Context) -> list[Finding]:
+    def evaluate(self, ctx: Context) -> list[Finding]:
+        if ctx.rule_findings is None:
+            self.observe(ctx)
+        return [f.copy() for f in ctx.rule_findings]
+
+    def _findings(self, ctx: Context) -> list[Finding]:
         r, st = ctx.reading, ctx.state
         out = []
         for cat, sig, d, alarm, severe in LIMITS:
@@ -166,7 +198,7 @@ class WindowRuleDetector(Detector):
             out.append(Finding(cat, sev, frac, [f"{describe(sig, m)} sustained over {span} s ({frac:.0%} of samples beyond {alarm:g})"]))
         if ctx.news2 >= 5:
             sev = 3 if ctx.news2 >= 7 else 2
-            parts = ", ".join(f"{k} {v}" for k, v in ctx.news2_parts.items() if v)
+            parts = ", ".join(f"{k} {v}" for k, v in (ctx.news2_parts or {}).items() if v)
             out.append(Finding("deterioration", sev, ctx.news2 / 10.0, [f"NEWS2 {ctx.news2} ({parts})"]))
         return out
 
@@ -190,7 +222,16 @@ class BaselineDetector(Detector):
         self.z_short = z_short
         self.z_long = z_long
 
+    def observe(self, ctx: Context) -> None:
+        if ctx.baseline_findings is None:
+            ctx.baseline_findings = self._findings(ctx)
+
     def evaluate(self, ctx: Context) -> list[Finding]:
+        if ctx.baseline_findings is None:
+            self.observe(ctx)
+        return [f.copy() for f in ctx.baseline_findings]
+
+    def _findings(self, ctx: Context) -> list[Finding]:
         st = ctx.state
         hits = []
         for sig, direction in self.WATCH.items():
@@ -212,7 +253,8 @@ class BaselineDetector(Detector):
             return []
         n = len(hits)
         sev = 3 if n >= 3 else (2 if n == 2 else 1)
-        return [Finding("deterioration", sev, min(1.0, max(z for z, _ in hits) / 10.0), top_deviations(st, k=3, min_z=self.z_long))]
+        return [Finding("deterioration", sev, min(1.0, max(z for z, _ in hits) / 10.0),
+                        top_deviations(st, k=3, min_z=self.z_long))]
 
 
 class ModelDetector(Detector):
@@ -226,13 +268,15 @@ class ModelDetector(Detector):
     def __init__(self, threshold: float = 0.5) -> None:
         self.threshold = threshold
 
+    def observe(self, ctx: Context) -> None:
+        _explain(ctx)
+
     def evaluate(self, ctx: Context) -> list[Finding]:
         p = ctx.p_ml
         if math.isnan(p) or p < self.threshold:
             return []
-        sev = 3 if p >= 0.9 else (2 if p >= 0.7 else 1)
-        reasons = [f"model risk {p:.2f}"] + top_deviations(ctx.state)
-        return [Finding("deterioration", sev, p, reasons)]
+        sev = 3 if p >= 0.97 else 2
+        return [Finding("deterioration", sev, p, [f"model risk {p:.2f}"] + (ctx.deviations or []))]
 
 
 class IsolationForestDetector(Detector):
@@ -246,11 +290,14 @@ class IsolationForestDetector(Detector):
     def __init__(self, threshold: float = 0.6) -> None:
         self.threshold = threshold
 
+    def observe(self, ctx: Context) -> None:
+        _explain(ctx)
+
     def evaluate(self, ctx: Context) -> list[Finding]:
         s = ctx.p_iforest
         if math.isnan(s) or s < self.threshold:
             return []
-        return [Finding("anomaly", 2, s, [f"anomaly score {s:.2f}"] + top_deviations(ctx.state))]
+        return [Finding("anomaly", 2, s, [f"anomaly score {s:.2f}"] + (ctx.deviations or []))]
 
 
 class HybridDetector(Detector):
@@ -274,6 +321,10 @@ class HybridDetector(Detector):
         self.veto = veto
         self.confident = confident
 
+    def observe(self, ctx: Context) -> None:
+        self.rules.observe(ctx)
+        _explain(ctx)
+
     def evaluate(self, ctx: Context) -> list[Finding]:
         p = ctx.p_ml
         have_model = not math.isnan(p)
@@ -285,8 +336,8 @@ class HybridDetector(Detector):
                     f.reasons.append(f"model risk {p:.2f}")
                 out.append(f)
         if have_model and p >= self.confident and not out:
-            sev = 3 if p >= 0.97 else 2
-            out.append(Finding("deterioration", sev, p, [f"early warning: model risk {p:.2f}"] + top_deviations(ctx.state)))
+            sev = 3 if p >= 0.99 else 2
+            out.append(Finding("deterioration", sev, p, [f"early warning: model risk {p:.2f}"] + (ctx.deviations or [])))
         return out
 
     def describe(self) -> dict:

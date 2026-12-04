@@ -44,6 +44,7 @@ from .model import RiskModel
 TRAIN_SEEDS = (101, 102, 103, 104)
 VAL_SEED = 201
 MIN_RECALL = 0.95
+FA_TOLERANCE = 0.1  # false alarms / patient-day considered a tie
 
 ML_GRID = [0.3, 0.5, 0.7, 0.8, 0.85, 0.9, 0.93, 0.95, 0.97, 0.98, 0.99, 0.995]
 IF_GRID = [0.5, 0.6, 0.75, 0.9, 1.0, 1.25, 1.5, 2.0]
@@ -74,10 +75,21 @@ def build_dataset(seeds, n_patients: int, hours: float, keep_normal: float, rng:
 
 
 def pick(points, min_recall: float = MIN_RECALL):
+    """Operating-point rule, in priority order:
+
+    1. event recall >= ``min_recall`` (missing deterioration is the worst outcome);
+    2. as few false alarms per patient-day as possible - but differences smaller than
+       ``FA_TOLERANCE`` (absolute, or 10 % relative) are treated as ties, because on a
+       24 patient-day validation ward they amount to one or two alarms, i.e. noise;
+    3. among those near-ties, the shortest median detection delay.
+    """
     ok = [p for p in points if p.metrics.recall >= min_recall]
     if not ok:  # nothing reaches the target - take the most sensitive setting
         return max(points, key=lambda p: (p.metrics.recall, -p.metrics.fa_per_patient_day))
-    return min(ok, key=lambda p: (p.metrics.fa_per_patient_day, p.metrics.delay(50)))
+    best_fa = min(p.metrics.fa_per_patient_day for p in ok)
+    tol = max(FA_TOLERANCE, 0.1 * best_fa)
+    near = [p for p in ok if p.metrics.fa_per_patient_day <= best_fa + tol]
+    return min(near, key=lambda p: (p.metrics.delay(50), p.metrics.fa_per_patient_day))
 
 
 def _table(points) -> list[dict]:
@@ -203,7 +215,8 @@ def select_operating_points(model: RiskModel, quick: bool, seed: int) -> None:
     model.meta.update({
         "validation": {"seed": VAL_SEED, "patients": val_pat, "hours": val_hours, "events": len(vres.sim.ground_truth)},
         "reading_level": reading_metrics,
-        "selection_rule": f"lowest false alarms / patient-day with event recall >= {MIN_RECALL}",
+        "selection_rule": (f"event recall >= {MIN_RECALL}; then fewest false alarms / patient-day "
+                           f"(differences < max({FA_TOLERANCE}, 10%) treated as ties); then shortest median delay"),
         "thresholds": {"ml": model.threshold, "iforest": model.iforest_threshold,
                        "hybrid_veto": model.hybrid_veto, "hybrid_confident": model.hybrid_confident},
         "validation_choice": {name: p.metrics.summary() | {"params": p.params}

@@ -3,6 +3,11 @@
 Used both to build the training set and to evaluate detectors. One pass
 through the stream drives *all* detectors at once (each with its own alert
 state machine), so they see exactly the same data.
+
+Readings are fed to the processor in micro-batches of several simulator
+steps, exactly like a Kafka poll would deliver them. Inside a batch, state
+is still updated reading by reading in order, so batching changes speed,
+not results.
 """
 
 from __future__ import annotations
@@ -54,6 +59,7 @@ def replay(
     artifact_scale: float = 1.0,
     collect: bool = False,
     progress: bool = False,
+    batch_steps: int = 24,
 ) -> ReplayResult:
     sim = WardSimulator(
         n_patients=n_patients,
@@ -70,23 +76,38 @@ def replay(
     steps = int(hours * 3600 // interval)
     t0 = time.perf_counter()
     n = 0
-    for step in range(steps):
-        batch = sim.step()
-        results = processor.process_batch(batch)
+    pending = []
+    truth: dict[int, tuple[bool, bool]] = {}
+
+    def flush() -> None:
+        nonlocal n
+        results = processor.process_batch(pending)
         n += len(results)
         for res in results:
             for name, al in res.alerts.items():
                 if al:
                     alerts[name].extend(al)
-        if collect:
-            for res in results:
-                i = index[res.ctx.reading.patient_id]
+            if collect:
+                r = res.ctx.reading
+                y, art = truth[id(r)]
                 Xs.append(res.ctx.features.astype(np.float32))
-                ys.append(sim.intensity[i] >= LABEL_INTENSITY)
-                arts.append(sim.in_artifact[i])
-                pats.append(i)
-                tss.append(res.ctx.reading.ts)
-        if progress and step % max(steps // 20, 1) == 0:
+                ys.append(y)
+                arts.append(art)
+                pats.append(index[r.patient_id])
+                tss.append(r.ts)
+        pending.clear()
+        truth.clear()
+
+    for step in range(steps):
+        batch = sim.step()
+        if collect:
+            for r in batch:
+                i = index[r.patient_id]
+                truth[id(r)] = (bool(sim.intensity[i] >= LABEL_INTENSITY), bool(sim.in_artifact[i]))
+        pending.extend(batch)
+        if (step + 1) % batch_steps == 0 or step == steps - 1:
+            flush()
+        if progress and step % max(steps // 10, 1) == 0:
             print(f"  {100 * step / steps:5.1f}%  {n:,} readings", flush=True)
     wall = time.perf_counter() - t0
     out = ReplayResult(sim, processor, alerts, hours, wall, n)

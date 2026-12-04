@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..processing import AlertManager, Context, StreamProcessor
-from ..processing.detectors import Detector
+from ..processing.detectors import Detector, WindowRuleDetector
 from ..schemas import Alert
 from .metrics import DetectorMetrics, score
 from .replay import ReplayResult
@@ -32,6 +32,8 @@ def frames_from(results_ctxs: list[Context]) -> list[Context]:
                 p_ml=c.p_ml,
                 p_iforest=c.p_iforest,
                 rule_findings=c.rule_findings,
+                baseline_findings=c.baseline_findings,
+                deviations=c.deviations,
             )
         )
     return slim
@@ -43,13 +45,17 @@ class FrameRecorder(StreamProcessor):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self.frames: list[Context] = []
+        self.need_iforest = self.model is not None  # sweeps need every score
+        self._rules = WindowRuleDetector()
+
+    def prepare(self, r):
+        ctx = super().prepare(r)
+        if ctx is not None:
+            self._rules.observe(ctx)  # rule findings are needed by hybrid sweeps
+        return ctx
 
     def decide(self, ctx: Context):
         out = super().decide(ctx)
-        if ctx.rule_findings is None:  # make sure rules are cached even if no rules detector runs
-            from ..processing.detectors import WindowRuleDetector
-
-            WindowRuleDetector().evaluate(ctx)
         self.frames.append(frames_from([ctx])[0])
         return out
 

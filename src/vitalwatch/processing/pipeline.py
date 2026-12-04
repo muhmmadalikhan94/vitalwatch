@@ -65,6 +65,8 @@ class StreamProcessor:
             d.name: AlertManager(d.name, d.raise_after, d.clear_after, d.cooldown) for d in detectors
         }
         self.stats = ProcessorStats()
+        # the isolation forest is ~5x more expensive than the GBM - only score it if someone listens
+        self.need_iforest = any(d.name == "iforest" for d in detectors)
 
     def state(self, patient_id: str) -> PatientState:
         st = self.states.get(patient_id)
@@ -87,17 +89,21 @@ class StreamProcessor:
         total, parts = windowed_news2(st, r)
         x = extract(st, r, vals, total)
         st.learn(r, vals)
-        return Context(reading=r, state=st, vals=vals, features=x, news2=total, news2_parts=parts)
+        ctx = Context(reading=r, state=st, vals=vals, features=x, news2=total, news2_parts=parts)
+        for d in self.detectors:  # snapshot what detectors need *now*, before later readings in the batch
+            d.observe(ctx)
+        return ctx
 
     def score(self, ctxs: list[Context]) -> None:
         if self.model is None or not ctxs:
             return
         X = np.stack([c.features for c in ctxs])
         p = self.model.predict(X)
-        a = self.model.anomaly(X)
-        for c, pi, ai in zip(ctxs, p, a):
+        for c, pi in zip(ctxs, p):
             c.p_ml = float(pi)
-            c.p_iforest = float(ai)
+        if self.need_iforest:
+            for c, ai in zip(ctxs, self.model.anomaly(X)):
+                c.p_iforest = float(ai)
 
     def decide(self, ctx: Context) -> dict[str, list[Alert]]:
         out = {}

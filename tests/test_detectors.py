@@ -76,6 +76,27 @@ def test_hybrid_veto_and_safety_net():
     assert h.evaluate(_ctx_with(math.nan, 2, [hypox]))  # no model -> plain rules
 
 
+def test_micro_batch_size_does_not_change_results():
+    """No look-ahead: a detector must not see later readings that arrived in the same batch."""
+    from vitalwatch.simulator import WardSimulator
+
+    def alerts_for(batch_steps):
+        sim = WardSimulator(n_patients=6, seed=11, start_ts=0, event_rate=1.5)
+        proc = StreamProcessor(build_detectors(["threshold", "rules", "baseline", "hybrid"]))
+        out, pending = [], []
+        for step in range(1, 2881):  # 4 sim-hours
+            pending += sim.step()
+            if step % batch_steps == 0:
+                for res in proc.process_batch(pending):
+                    out += [(n, a.patient_id, a.ts, a.category, a.status) for n, al in res.alerts.items() for a in al]
+                pending = []
+        return out
+
+    one = alerts_for(1)
+    assert one, "scenario should produce alerts"
+    assert alerts_for(30) == one
+
+
 def test_duplicates_and_late_readings_are_dropped():
     proc = StreamProcessor(build_detectors(["rules"]))
     r1 = VitalReading(patient_id="PT-1", ts=10.0, seq=1, **NORMAL)
