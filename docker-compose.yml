@@ -91,7 +91,7 @@ services:
 
   simulator:
     <<: *app
-    command: ["simulate", "--patients", "24", "--speed", "10", "--event-rate", "0.5"]
+    command: ["simulate", "--patients", "24", "--speed", "10", "--event-rate", "0.3"]
 
   processor:
     <<: *app

@@ -60,6 +60,15 @@ def cmd_simulate(args, settings: Settings) -> None:
                   seed=args.seed, event_rate=args.event_rate, stop=_stop_on_signals())
 
 
+def cmd_replay(args, settings: Settings) -> None:
+    from .services.replay_service import run_replay
+    from .streaming import make_bus
+
+    columns = dict(m.split("=", 1) for m in args.map)  # e.g. --map hr=HeartRate
+    bus = make_bus(args.bus, settings, "vitalwatch-replay")
+    run_replay(bus, settings, Path(args.csv), speed=args.speed, columns=columns, stop=_stop_on_signals())
+
+
 def cmd_process(args, settings: Settings) -> None:
     from .services import run_processor
     from .streaming import make_bus
@@ -231,6 +240,14 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--event-rate", type=float, default=0.15, help="clinical events per patient per hour")
     s.set_defaults(fn=cmd_simulate)
 
+    s = sub.add_parser("replay", help="stream recorded vitals (e.g. a public dataset) from CSV to vitals.raw")
+    s.add_argument("csv")
+    s.add_argument("--bus", default="kafka", choices=["kafka", "memory"])
+    s.add_argument("--speed", type=float, default=1.0)
+    s.add_argument("--map", action="append", default=[], metavar="FIELD=COLUMN",
+                   help="column mapping, e.g. --map hr=HeartRate --map time=Time")
+    s.set_defaults(fn=cmd_replay)
+
     s = sub.add_parser("process", help="run the stream processor (vitals.raw -> vitals.alerts)")
     s.add_argument("--bus", default="kafka", choices=["kafka", "memory"])
     s.add_argument("--detector", default="hybrid", choices=["threshold", "rules", "baseline", "iforest", "ml", "hybrid"])
@@ -253,7 +270,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("demo", help="everything in one process, no Kafka/MongoDB needed")
     s.add_argument("--patients", type=int, default=24)
     s.add_argument("--speed", type=float, default=10.0)
-    s.add_argument("--event-rate", type=float, default=0.6)
+    s.add_argument("--event-rate", type=float, default=0.3)
     s.add_argument("--seed", type=int, default=7)
     s.add_argument("--detector", default="hybrid", choices=["threshold", "rules", "baseline", "iforest", "ml", "hybrid"])
     s.add_argument("--host", default="127.0.0.1")
