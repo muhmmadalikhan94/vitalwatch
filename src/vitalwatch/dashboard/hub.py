@@ -56,6 +56,7 @@ class LiveHub:
         self.naive_alarms = 0
         self.started = time.time()
         self._rate_window: deque[tuple[float, int]] = deque(maxlen=30)
+        self.stats_history: deque[dict] = deque(maxlen=36)  # one entry per tick, for the metric-card bar charts
         self.sim_now: float | None = None
 
     # -------------------------------------------------------------- ingestion
@@ -183,6 +184,7 @@ class LiveHub:
             "episodes": eps,
             "feed": list(self.feed)[:100],
             "stats": self.stats(),
+            "history": list(self.stats_history),
         }
 
     # ------------------------------------------------------------- websockets
@@ -199,7 +201,9 @@ class LiveHub:
             await asyncio.sleep(period)
             updates = {pid: self.patient_view(pid, full_trend=False) for pid in self.dirty}
             self.dirty.clear()
-            self._broadcast({"type": "tick", "updates": updates, "stats": self.stats()})
+            stats = self.stats()
+            self.stats_history.append({k: stats[k] for k in ("readings_per_s", "active_alerts", "latency_reading_p50_ms", "unacknowledged")})
+            self._broadcast({"type": "tick", "updates": updates, "stats": stats})
 
     # -------------------------------------------------------------- consumer
 

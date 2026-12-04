@@ -1,11 +1,12 @@
-// VitalWatch central station - vanilla JS, no build step, works offline.
+// VitalWatch central station - vanilla JS, no build step.
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const SEV_RANK = { high: 3, medium: 2, low: 1 };
-const COLORS = { hr: "#3ddc84", spo2: "#38c6f4", rr: "#f7d046", sbp: "#ff6b81", dbp: "#ff9aa9", temp: "#ff9f43", risk: "#b693ff" };
+const COLORS = { hr: "#ff5c8f", spo2: "#8fdcff", rr: "#8b93ff", sbp: "#c9b6ff", dbp: "#9a86e8", temp: "#ffab7d", risk: "#b58cff" };
+const HISTORY = 36; // bars in the metric cards
 
 // mirrors processing/detectors.py LIMITS (alarm, severe) - used only for colouring numbers
 const LIMITS = {
@@ -16,15 +17,22 @@ const LIMITS = {
   temp: { hi: [38.4, 39.2], lo: [35.0, 34.0] },
 };
 const NORMAL = { hr: [51, 90], spo2: [96, 100], rr: [12, 20], sbp: [111, 219], temp: [36.1, 38.0] };
+const BANDS = [
+  ["low", "Low", "0-4", "low"],
+  ["lowmed", "Low-medium", "a single 3", "low-medium"],
+  ["medium", "Medium", "5-6", "medium"],
+  ["high", "High", "7+", "high"],
+];
 
 const state = {
   keys: [],
-  patients: new Map(), // pid -> {meta, latest, trend}
+  patients: new Map(),
   tiles: new Map(),
   episodes: new Map(),
   byPatient: new Map(),
   feed: [],
   stats: {},
+  hist: { rate: [], alerts: [], lat: [], unack: [] },
   sort: "bed",
   onlyAlerting: false,
   feedMode: "active",
@@ -38,17 +46,16 @@ const state = {
 // ----------------------------------------------------------------- helpers
 
 const idx = (k) => state.keys.indexOf(k);
+const fmt = (v, d = 0) => (v == null || Number.isNaN(v) ? "–" : Number(v).toFixed(d));
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1).replaceAll("_", " ") : "");
 
 function flag(sig, v, scale2) {
   if (v == null) return "";
   const L = LIMITS[sig];
   if (!L) return "";
-  let lo = L.lo;
-  if (sig === "spo2" && scale2) lo = [85, 80];
-  if (L.hi && v > L.hi[1]) return "crit";
-  if (lo && v < lo[1]) return "crit";
-  if (L.hi && v > L.hi[0]) return "warn";
-  if (lo && v < lo[0]) return "warn";
+  const lo = sig === "spo2" && scale2 ? [85, 80] : L.lo;
+  if ((L.hi && v > L.hi[1]) || (lo && v < lo[1])) return "crit";
+  if ((L.hi && v > L.hi[0]) || (lo && v < lo[0])) return "warn";
   return "";
 }
 
@@ -68,11 +75,13 @@ function ago(ts) {
   return `${h} h ${Math.round((s - h * 3600) / 60)} min ago`;
 }
 
-const fmt = (v, d = 0) => (v == null || Number.isNaN(v) ? "–" : Number(v).toFixed(d));
-const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1).replaceAll("_", " ") : "");
-
 function store(key, value) {
   try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch { return null; }
+}
+
+function setRing(el, value, max, band) {
+  el.style.setProperty("--p", Math.max(0.02, Math.min(1, (value || 0) / max)));
+  el.className = el.className.replace(/\bb-[\w-]+/g, "").trim() + (band ? ` b-${band}` : "");
 }
 
 // ------------------------------------------------------------------- tiles
@@ -83,22 +92,24 @@ function makeTile(pid) {
   el.tabIndex = 0;
   el.dataset.pid = pid;
   el.innerHTML = `
-    <div class="t-head"><span class="t-bed"></span><span class="t-pid"></span>
-      <span class="news" title="NEWS2 on 60 s window medians"><span>NEWS2</span><b>–</b></span></div>
-    <div class="t-sub"></div>
+    <div class="t-head">
+      <span class="t-bed"></span>
+      <div class="t-who"><div class="t-pid"></div><div class="t-sub"></div></div>
+      <div class="ring" title="NEWS2 on 60 s window medians" style="--p:0"><span>–</span></div>
+    </div>
     <div class="vitals">
-      <div class="v hr"><label>HR</label><b>–</b><small>bpm</small></div>
+      <div class="v hr"><label>Heart rate</label><b>–</b><small>bpm</small></div>
       <div class="v spo2"><label>SpO₂</label><b>–</b><small>%</small></div>
-      <div class="v bp"><label>BP</label><b>–</b><small>mmHg</small></div>
-      <div class="v rr small"><label>RR</label><b>–</b><small>/min</small></div>
+      <div class="v bp"><label>Blood pressure</label><b>–</b></div>
+      <div class="v rr small"><label>Resp.</label><b>–</b><small>/min</small></div>
       <div class="v temp small"><label>Temp</label><b>–</b><small>°C</small></div>
-      <div class="v small map"><label>MAP</label><b style="color:#c9a6ff">–</b><small>mmHg</small></div>
+      <div class="v map small"><label>MAP</label><b>–</b><small>mmHg</small></div>
     </div>
     <canvas class="spark" aria-hidden="true"></canvas>
     <div class="t-foot"><span>model risk</span><div class="riskbar"><i></i></div><span class="risk-num">–</span></div>
     <div class="t-alert"></div>`;
   const refs = {
-    bed: $(".t-bed", el), pid: $(".t-pid", el), news: $(".news", el), newsB: $(".news b", el), sub: $(".t-sub", el),
+    bed: $(".t-bed", el), pid: $(".t-pid", el), sub: $(".t-sub", el), ring: $(".ring", el), ringV: $(".ring span", el),
     hr: $(".v.hr", el), spo2: $(".v.spo2", el), bp: $(".v.bp", el), rr: $(".v.rr", el), temp: $(".v.temp", el), map: $(".v.map", el),
     spark: $(".spark", el), risk: $(".riskbar", el), riskI: $(".riskbar i", el), riskNum: $(".risk-num", el), alert: $(".t-alert", el),
   };
@@ -109,16 +120,13 @@ function makeTile(pid) {
 }
 
 function setVital(cell, value, digits, cls) {
-  const b = $("b", cell);
-  b.textContent = fmt(value, digits);
+  $("b", cell).textContent = fmt(value, digits);
   cell.classList.toggle("warn", cls === "warn");
   cell.classList.toggle("crit", cls === "crit");
   cell.classList.toggle("na", value == null);
 }
 
-function activeFor(pid) {
-  return (state.byPatient.get(pid) || []).filter((e) => e.status === "active");
-}
+const activeFor = (pid) => (state.byPatient.get(pid) || []).filter((e) => e.status === "active");
 
 function topEpisode(pid) {
   const eps = activeFor(pid);
@@ -136,12 +144,12 @@ function updateTile(pid) {
   const L = p.latest || {};
   const scale2 = (L.spo2_scale || m.spo2_scale) === 2;
 
-  refs.bed.textContent = m.bed || L.bed || "–";
+  refs.bed.textContent = (m.bed || L.bed || "–").replace(/^B/, "");
   refs.pid.textContent = pid;
   const tags = [];
   if (L.on_oxygen ?? m.on_oxygen) tags.push('<span class="tag">O₂</span>');
   if (scale2) tags.push('<span class="tag" title="SpO2 target 88-92%">scale 2</span>');
-  if (L.consciousness && L.consciousness !== "A") tags.push('<span class="tag" style="color:#ff9f43;background:rgba(255,159,67,.12)">new confusion</span>');
+  if (L.consciousness && L.consciousness !== "A") tags.push('<span class="tag warn">new confusion</span>');
   refs.sub.innerHTML = `${esc(cap(m.condition || ""))}${m.age_band ? " · " + esc(m.age_band) : ""} ${tags.join("")}`;
 
   setVital(refs.hr, L.hr, 0, flag("hr", L.hr));
@@ -158,8 +166,8 @@ function updateTile(pid) {
   const map = L.sbp != null && L.dbp != null ? (L.sbp + 2 * L.dbp) / 3 : null;
   setVital(refs.map, map, 0, map != null && map < 65 ? "crit" : "");
 
-  refs.newsB.textContent = L.news2 ?? "–";
-  refs.news.className = `news b-${L.news2_band || "low"}`;
+  refs.ringV.textContent = L.news2 ?? "–";
+  setRing(refs.ring, L.news2, 12, L.news2_band || "low");
   const risk = L.risk;
   refs.riskI.style.width = risk == null ? "0" : `${Math.round(risk * 100)}%`;
   refs.risk.classList.toggle("hot", risk != null && risk >= 0.5);
@@ -167,8 +175,10 @@ function updateTile(pid) {
 
   const ep = topEpisode(pid);
   el.classList.remove("sev-high", "sev-medium", "sev-low", "unack");
+  let accent = null;
   if (ep) {
     const sev = ep.severity_name || "low";
+    accent = sev;
     el.classList.add(`sev-${sev}`);
     if (!ep.acknowledged) el.classList.add("unack");
     const n = activeFor(pid).length;
@@ -180,10 +190,11 @@ function updateTile(pid) {
     refs.alert.textContent = "";
   }
   el.classList.toggle("stale", !!(L.ts && state.stats.sim_now && state.stats.sim_now - L.ts > 120));
-  drawSpark(refs.spark, p.trend);
+  drawSpark(refs.spark, p.trend, accent);
 }
 
-function drawSpark(canvas, trend) {
+// HR as glowing gradient bars (like the metric cards), SpO2 as a thin line on top
+function drawSpark(canvas, trend, accent) {
   const dpr = window.devicePixelRatio || 1;
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w) return;
@@ -192,37 +203,56 @@ function drawSpark(canvas, trend) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   if (!trend || trend.length < 2) return;
-  const series = [["hr", 30], ["spo2", 8]];
-  for (const [key, minSpan] of series) {
-    const k = idx(key);
-    const vals = trend.map((r) => r[k]).filter((v) => v != null);
-    if (vals.length < 2) continue;
-    let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (hi - lo < minSpan) { const c = (hi + lo) / 2; lo = c - minSpan / 2; hi = c + minSpan / 2; }
-    const n = trend.length;
-    ctx.beginPath();
-    let started = false;
-    trend.forEach((r, i) => {
-      const v = r[k];
-      if (v == null) { started = false; return; }
-      const x = (i / (n - 1)) * (w - 4) + 2;
-      const y = h - 3 - ((v - lo) / (hi - lo)) * (h - 6);
-      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
-    });
-    ctx.strokeStyle = COLORS[key];
-    ctx.globalAlpha = key === "hr" ? 0.95 : 0.8;
-    ctx.lineWidth = 1.5;
-    ctx.lineJoin = "round";
-    ctx.stroke();
-    const last = trend[n - 1][k];
-    if (last != null) {
-      ctx.beginPath();
-      ctx.arc(w - 2, h - 3 - ((last - lo) / (hi - lo)) * (h - 6), 2.2, 0, Math.PI * 2);
-      ctx.fillStyle = COLORS[key];
-      ctx.fill();
-    }
+
+  const nBars = Math.max(12, Math.floor(w / 6));
+  const k = idx("hr");
+  const step = trend.length / nBars;
+  const vals = [];
+  for (let i = 0; i < nBars; i++) {
+    const seg = trend.slice(Math.floor(i * step), Math.max(Math.floor((i + 1) * step), Math.floor(i * step) + 1)).map((r) => r[k]).filter((v) => v != null);
+    vals.push(seg.length ? seg.reduce((a, b) => a + b, 0) / seg.length : null);
   }
-  ctx.globalAlpha = 1;
+  const present = vals.filter((v) => v != null);
+  if (present.length) {
+    let lo = Math.min(...present), hi = Math.max(...present);
+    if (hi - lo < 30) { const c = (hi + lo) / 2; lo = c - 15; hi = c + 15; }
+    const top = accent === "high" ? "#ff4d6d" : accent === "medium" ? "#ff9f6e" : accent === "low" ? "#ffd36b" : "#8fdcff";
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, top);
+    grad.addColorStop(1, "rgba(123,108,255,0.08)");
+    ctx.fillStyle = grad;
+    ctx.shadowColor = top;
+    ctx.shadowBlur = 6;
+    const bw = w / nBars;
+    vals.forEach((v, i) => {
+      if (v == null) return;
+      const bh = 4 + ((v - lo) / (hi - lo)) * (h - 10);
+      const x = i * bw + 1;
+      const r = Math.min(2, (bw - 2) / 2);
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(x, h - bh, bw - 2, bh, [r, r, 0, 0]) : ctx.rect(x, h - bh, bw - 2, bh);
+      ctx.fill();
+    });
+    ctx.shadowBlur = 0;
+  }
+  const ks = idx("spo2");
+  const sv = trend.map((r) => r[ks]).filter((v) => v != null);
+  if (sv.length > 1) {
+    let lo = Math.min(...sv), hi = Math.max(...sv);
+    if (hi - lo < 8) { const c = (hi + lo) / 2; lo = c - 4; hi = c + 4; }
+    ctx.beginPath();
+    let pen = false;
+    trend.forEach((r, i) => {
+      const v = r[ks];
+      if (v == null) { pen = false; return; }
+      const x = (i / (trend.length - 1)) * w;
+      const y = 3 + (1 - (v - lo) / (hi - lo)) * (h * 0.55);
+      if (pen) ctx.lineTo(x, y); else { ctx.moveTo(x, y); pen = true; }
+    });
+    ctx.strokeStyle = "rgba(255,255,255,0.55)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
 }
 
 function acuity(pid) {
@@ -240,17 +270,87 @@ function arrangeGrid() {
   if (key === state.order) return;
   state.order = key;
   const grid = $("#grid");
-  for (const pid of pids) {
-    const t = state.tiles.get(pid);
-    if (t) t.el.classList.toggle("hidden", !visible.includes(pid));
-  }
-  for (const pid of visible) {
-    const t = state.tiles.get(pid);
-    if (t) grid.appendChild(t.el);
-  }
+  for (const pid of pids) state.tiles.get(pid)?.el.classList.toggle("hidden", !visible.includes(pid));
+  for (const pid of visible) { const t = state.tiles.get(pid); if (t) grid.appendChild(t.el); }
   if (!visible.length && state.onlyAlerting) {
-    if (!$("#grid-empty")) grid.insertAdjacentHTML("beforeend", '<div id="grid-empty" class="empty"><b>No active alerts</b>Every patient is within their expected range.</div>');
+    if (!$("#grid-empty")) grid.insertAdjacentHTML("beforeend", '<div id="grid-empty" class="empty card"><b>No active alerts</b>Every patient is within their expected range.</div>');
   } else $("#grid-empty")?.remove();
+}
+
+// -------------------------------------------------------------- side panel
+
+function renderPulse() {
+  const s = state.stats;
+  const latest = [...state.patients.values()].map((p) => p.latest).filter(Boolean);
+  const attention = new Set([...state.episodes.values()].filter((e) => e.status === "active").map((e) => e.patient_id));
+  const bs = s.active_by_severity || {};
+  const orb = $("#orb");
+  orb.className = "orb" + (bs.high ? " high" : bs.medium || bs.low ? " medium" : "");
+  $("#orb-text").textContent = attention.size
+    ? `${attention.size} patient${attention.size > 1 ? "s" : ""} need${attention.size > 1 ? "" : "s"} attention`
+    : "All patients stable";
+  $("#pulse-sub").textContent = `${(s.readings || 0).toLocaleString()} readings`;
+  $("#m-beds").textContent = s.patients ?? "–";
+  const news = latest.map((l) => l.news2).filter((v) => v != null).sort((a, b) => a - b);
+  $("#m-news").textContent = news.length ? news[Math.floor(news.length / 2)] : "–";
+  $("#m-rate").textContent = fmt(s.readings_per_s, 0);
+
+  const counts = { low: 0, "low-medium": 0, medium: 0, high: 0 };
+  for (const l of latest) counts[l.news2_band || "low"] = (counts[l.news2_band || "low"] || 0) + 1;
+  const total = latest.length || 1;
+  $("#bands").innerHTML = BANDS.map(([cls, label, range, key]) => {
+    const n = counts[key] || 0;
+    const pct = Math.round((100 * n) / total);
+    return `<div class="band ${cls}"><label>${label}<small>NEWS2 ${range}</small></label><div class="track"><i style="width:${Math.max(pct, n ? 3 : 0)}%"></i></div><b>${n}</b></div>`;
+  }).join("");
+}
+
+function pushHist(key, v) {
+  const h = state.hist[key];
+  h.push(v ?? 0);
+  if (h.length > HISTORY) h.shift();
+}
+
+function renderBars(id, values) {
+  const el = $(id);
+  const vals = values.length ? values : [0];
+  const max = Math.max(...vals, 1e-9);
+  const pad = Array(Math.max(0, HISTORY - vals.length)).fill(0).concat(vals);
+  if (el.children.length !== HISTORY) el.innerHTML = "<i></i>".repeat(HISTORY);
+  [...el.children].forEach((bar, i) => { bar.style.height = `${Math.max(4, (pad[i] / max) * 100)}%`; });
+}
+
+function renderKpis() {
+  const s = state.stats;
+  $("#k-patients").textContent = s.patients ?? "–";
+  $("#k-readings").textContent = `${fmt(s.readings_per_s, 0)} readings / s`;
+  $("#k-active").textContent = s.active_alerts ?? "–";
+  const bs = s.active_by_severity || {};
+  $("#k-sev").innerHTML = ["high", "medium", "low"].filter((k) => bs[k]).map((k) => `<span class="${k}">${bs[k]} ${k}</span>`).join("") || "none";
+  $("#k-unack").textContent = s.unacknowledged ?? "–";
+  const p50 = s.latency_alert_p50_ms ?? s.latency_reading_p50_ms;
+  const p95 = s.latency_alert_p95_ms ?? s.latency_reading_p95_ms;
+  $("#k-lat").textContent = p50 == null ? "–" : `${fmt(p50)} ms`;
+  $("#k-lat2").textContent = p95 == null ? "gateway → screen" : `p95 ${fmt(p95)} ms`;
+
+  if (s.suppressed_pct != null) {
+    $("#score-val").textContent = `${Math.round(s.suppressed_pct)}%`;
+    $("#score-ring").style.setProperty("--p", Math.max(0.02, s.suppressed_pct / 100));
+    $("#score-label").textContent = `${s.alerts_raised} raised vs ${s.naive_alarms} bedside`;
+  }
+  $("#clock").textContent = fmtClock(s.sim_now);
+  const up = s.uptime_s || 0;
+  $("#uptime").textContent = up < 3600 ? `${Math.floor(up / 60)} min` : `${Math.floor(up / 3600)} h ${Math.floor((up % 3600) / 60)} min`;
+  if (s.sim_now) {
+    const d = new Date(s.sim_now * 1000);
+    const h = d.getHours();
+    $("#greeting").textContent = `Good ${h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"}, central station`;
+    $("#today").textContent = `here's the ward overview for ${d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}`;
+  }
+  renderBars("#b-rate", state.hist.rate);
+  renderBars("#b-alerts", state.hist.alerts);
+  renderBars("#b-lat", state.hist.lat);
+  renderBars("#b-naive", state.hist.unack);
 }
 
 // -------------------------------------------------------------------- feed
@@ -269,7 +369,9 @@ function alertCard(e, opts = {}) {
   const ack = e.acknowledged
     ? `<span class="acked">✓ ${esc(e.acknowledged.by)}</span>`
     : e.status === "active" && e.episode_id ? `<button class="btn-ack" data-ack="${esc(e.episode_id)}">Acknowledge</button>` : "";
-  const status = opts.transition ? `<span class="sevtag ${e.status === "resolved" ? "resolved" : esc(e.severity_name)}">${esc(e.status)}</span>` : `<span class="sevtag ${esc(sev)}">${esc(sev)}</span>`;
+  const status = opts.transition
+    ? `<span class="sevtag ${e.status === "resolved" ? "resolved" : esc(e.severity_name)}">${esc(e.status)}</span>`
+    : `<span class="sevtag ${esc(sev)}">${esc(sev)}</span>`;
   const when = opts.transition ? e.ts : e.raised_ts ?? e.ts;
   return `<div class="alert-card ${esc(sev)} ${opts.fresh ? "fresh" : ""}" data-pid="${esc(e.patient_id)}">
     <div class="ac-top"><span class="bed">${esc(e.bed)}</span><b>${esc(cap(e.category))}</b>${status}<time>${esc(ago(when))}</time></div>
@@ -279,7 +381,6 @@ function alertCard(e, opts = {}) {
 }
 
 function renderFeed(freshId) {
-  const list = $("#feed-list");
   let html = "";
   if (state.feedMode === "active") {
     const eps = [...state.episodes.values()].filter((e) => e.status === "active");
@@ -290,29 +391,7 @@ function renderFeed(freshId) {
     html = state.feed.slice(0, 120).map((a) => alertCard({ ...a, acknowledged: state.episodes.get(a.episode_id)?.acknowledged }, { transition: true })).join("");
     if (!html) html = '<div class="empty">No alerts yet.</div>';
   }
-  list.innerHTML = html;
-}
-
-// --------------------------------------------------------------------- kpis
-
-function renderKpis() {
-  const s = state.stats;
-  $("#k-patients").textContent = s.patients ?? "–";
-  $("#k-readings").textContent = `${(s.readings || 0).toLocaleString()} readings`;
-  $("#k-active").textContent = s.active_alerts ?? "–";
-  const bs = s.active_by_severity || {};
-  $("#k-sev").innerHTML = ["high", "medium", "low"].filter((k) => bs[k]).map((k) => `<span class="${k}">${bs[k]} ${k}</span>`).join("") || "none";
-  $("#k-unack").textContent = s.unacknowledged ?? "–";
-  $("#k-rate").textContent = s.readings_per_s ?? "–";
-  const p50 = s.latency_alert_p50_ms ?? s.latency_reading_p50_ms;
-  const p95 = s.latency_alert_p95_ms ?? s.latency_reading_p95_ms;
-  $("#k-lat").textContent = p50 == null ? "–" : `${fmt(p50)} ms`;
-  $("#k-lat2").textContent = p95 == null ? "median, gateway → screen" : `median · p95 ${fmt(p95)} ms`;
-  if (s.suppressed_pct != null) {
-    $("#k-supp").textContent = `−${fmt(s.suppressed_pct, 1)}%`;
-    $("#k-supp2").textContent = `${s.alerts_raised} raised here vs ${s.naive_alarms} from bedside limits`;
-  }
-  $("#clock").textContent = fmtClock(s.sim_now);
+  $("#feed-list").innerHTML = html;
 }
 
 // -------------------------------------------------------------- websocket
@@ -321,13 +400,21 @@ let retry = 1000;
 function connect() {
   const conn = $("#conn");
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-  ws.onopen = () => { conn.textContent = "live"; conn.className = "conn live"; retry = 1000; };
+  ws.onopen = () => { conn.className = "conn live"; conn.title = "live"; retry = 1000; };
   ws.onclose = () => {
-    conn.textContent = "reconnecting"; conn.className = "conn down";
+    conn.className = "conn down"; conn.title = "reconnecting";
     setTimeout(connect, retry);
     retry = Math.min(retry * 2, 10000);
   };
   ws.onmessage = (ev) => handle(JSON.parse(ev.data));
+}
+
+function renderAll() {
+  for (const pid of state.patients.keys()) updateTile(pid);
+  arrangeGrid();
+  renderFeed();
+  renderKpis();
+  renderPulse();
 }
 
 function handle(msg) {
@@ -337,17 +424,25 @@ function handle(msg) {
     state.patients = new Map(Object.entries(msg.patients));
     state.episodes = new Map(msg.episodes.map((e) => [e.episode_id, e]));
     state.feed = msg.feed;
+    state.hist = { rate: [], alerts: [], lat: [], unack: [] };
+    for (const h of msg.history || []) {
+      pushHist("rate", h.readings_per_s);
+      pushHist("alerts", h.active_alerts);
+      pushHist("lat", h.latency_reading_p50_ms);
+      pushHist("unack", h.unacknowledged);
+    }
     indexEpisodes();
     $("#grid").innerHTML = "";
     state.tiles.clear();
     state.order = "";
-    for (const pid of state.patients.keys()) updateTile(pid);
-    arrangeGrid();
-    renderFeed();
-    renderKpis();
+    renderAll();
     applyHash();
   } else if (msg.type === "tick") {
     state.stats = msg.stats;
+    pushHist("rate", msg.stats.readings_per_s);
+    pushHist("alerts", msg.stats.active_alerts);
+    pushHist("lat", msg.stats.latency_reading_p50_ms);
+    pushHist("unack", msg.stats.unacknowledged);
     for (const [pid, upd] of Object.entries(msg.updates)) {
       const p = state.patients.get(pid) || { meta: upd.meta, latest: null, trend: [] };
       p.meta = upd.meta || p.meta;
@@ -359,10 +454,7 @@ function handle(msg) {
       }
       state.patients.set(pid, p);
     }
-    for (const pid of state.patients.keys()) updateTile(pid);
-    arrangeGrid();
-    renderFeed();
-    renderKpis();
+    renderAll();
   } else if (msg.type === "alert") {
     const a = msg.alert;
     state.episodes.set(msg.episode.episode_id, msg.episode);
@@ -371,6 +463,7 @@ function handle(msg) {
     indexEpisodes();
     updateTile(a.patient_id);
     renderFeed(a.status === "raised" ? a.episode_id : null);
+    renderPulse();
     if (a.status === "raised" && a.severity_name === "high") toast(`${a.bed} · ${cap(a.category)}`, (a.reasons || [])[0] || "", "high");
     if (state.drawerPid === a.patient_id) loadDrawer();
   } else if (msg.type === "ack") {
@@ -386,7 +479,7 @@ function handle(msg) {
 function toast(title, body, sev = "high") {
   const el = document.createElement("div");
   el.className = "toast";
-  el.style.borderLeftColor = sev === "high" ? "var(--high)" : sev === "ok" ? "var(--ok)" : "var(--medium)";
+  el.style.setProperty("--tc", sev === "high" ? "var(--high)" : sev === "ok" ? "var(--ok)" : "var(--medium)");
   el.innerHTML = `<b>${esc(title)}</b><small>${esc(body)}</small>`;
   $("#toasts").appendChild(el);
   setTimeout(() => el.remove(), 6000);
@@ -451,19 +544,24 @@ async function loadDrawer() {
   const p = state.patients.get(pid) || {};
   const m = p.meta || data.patient || {};
   const L = p.latest || {};
+  const scale2 = m.spo2_scale === 2;
   $("#d-title").textContent = `Bed ${m.bed || "?"} · ${pid}`;
   $("#d-sub").textContent = [cap(m.condition || ""), m.age_band && `age ${m.age_band}`, m.on_oxygen && "on supplemental O₂",
-    m.spo2_scale === 2 && "SpO₂ scale 2 (target 88–92%)", `NEWS2 ${L.news2 ?? "–"}`, L.risk != null && `model risk ${L.risk.toFixed(2)}`].filter(Boolean).join(" · ");
+    scale2 && "SpO₂ scale 2 (target 88–92%)", L.risk != null && `model risk ${L.risk.toFixed(2)}`].filter(Boolean).join(" · ");
+
+  $("#d-news").textContent = L.news2 ?? "–";
+  setRing($("#d-ring"), L.news2, 12, L.news2_band || "low");
+  $("#d-band").textContent = `${cap((L.news2_band || "low").replace("-", " "))} clinical risk`;
 
   const base = m.baseline || {};
-  const cells = [["hr", "HR", "bpm", 0], ["spo2", "SpO₂", "%", 0], ["rr", "RR", "/min", 0], ["sbp", "SBP", "mmHg", 0], ["dbp", "DBP", "mmHg", 0], ["temp", "Temp", "°C", 1]];
-  $("#d-now").innerHTML = cells.map(([k, label, unit, d]) => {
-    const cls = flag(k, L[k], m.spo2_scale === 2);
-    const kk = k === "sbp" || k === "dbp" ? "bp" : k;
-    return `<div class="v ${kk} ${cls}"><label>${label}</label><b>${fmt(L[k], d)}</b><small>${unit}</small><small class="base">usual ${fmt(base[k], d)}</small></div>`;
+  const rows = [["hr", "Heart rate", "bpm", 0], ["spo2", "SpO₂", "%", 0], ["rr", "Resp. rate", "/min", 0],
+    ["sbp", "Systolic BP", "mmHg", 0], ["dbp", "Diastolic BP", "mmHg", 0], ["temp", "Temperature", "°C", 1]];
+  $("#d-now").innerHTML = rows.map(([k, label, unit, d]) => {
+    const cls = flag(k, L[k], scale2);
+    return `<div class="row ${cls}"><span class="dot" style="background:${COLORS[k]};box-shadow:0 0 8px ${COLORS[k]}"></span>
+      <label>${label}</label><b>${fmt(L[k], d)}<small>${unit}</small></b><span class="pill">usual ${fmt(base[k], d)}</span></div>`;
   }).join("");
 
-  // alert spans from transitions
   const spans = new Map();
   for (const a of data.alerts) {
     const s = spans.get(a.episode_id) || { start: a.onset_ts, end: null, sev: a.severity_name, cat: a.category };
@@ -475,7 +573,7 @@ async function loadDrawer() {
 
   const charts = [
     { keys: ["hr"], title: "Heart rate", unit: "bpm", normal: NORMAL.hr },
-    { keys: ["spo2"], title: "SpO₂", unit: "%", normal: m.spo2_scale === 2 ? [88, 92] : NORMAL.spo2 },
+    { keys: ["spo2"], title: "SpO₂", unit: "%", normal: scale2 ? [88, 92] : NORMAL.spo2 },
     { keys: ["rr"], title: "Respiratory rate", unit: "/min", normal: NORMAL.rr },
     { keys: ["sbp", "dbp"], title: "Blood pressure", unit: "mmHg", normal: null },
     { keys: ["temp"], title: "Temperature", unit: "°C", normal: NORMAL.temp, digits: 1 },
@@ -483,48 +581,55 @@ async function loadDrawer() {
   $("#d-charts").innerHTML = charts.map((c) => chart(c, data.points, data.since, data.now, spanList)).join("");
 
   const eps = [...state.episodes.values()].filter((e) => e.patient_id === pid).sort((a, b) => b.last_ts - a.last_ts);
-  $("#d-alerts").innerHTML = eps.length ? eps.map((e) => alertCard(e)).join("") : '<div class="empty">No alerts for this patient in this session.</div>';
+  $("#d-alerts").innerHTML = eps.length ? eps.map((e) => alertCard(e)).join("") : '<div class="empty card">No alerts for this patient in this session.</div>';
 }
 
 function chart(c, points, since, now, spans) {
-  const W = 820, H = 110, ml = 36, mr = 8, mt = 8, mb = 16;
+  const W = 840, H = 112, ml = 34, mr = 6, mt = 8, mb = 16;
   const xs = (t) => ml + ((t - since) / Math.max(now - since, 1)) * (W - ml - mr);
   const vals = points.flatMap((p) => c.keys.map((k) => p[k])).filter((v) => v != null);
   const last = points.length ? points[points.length - 1] : {};
   const lastTxt = c.keys.map((k) => fmt(last[k], c.digits || 0)).join("/");
   if (vals.length < 2) {
-    return `<div class="chart"><div class="chart-head"><b>${c.title}</b><span>no data</span></div><svg viewBox="0 0 ${W} ${H}"></svg></div>`;
+    return `<div class="chart"><div class="chart-head"><b>${c.title}</b><span>no data yet</span></div><svg viewBox="0 0 ${W} ${H}"></svg></div>`;
   }
   let lo = Math.min(...vals), hi = Math.max(...vals);
   if (c.normal) { lo = Math.min(lo, c.normal[0]); hi = Math.max(hi, c.normal[1]); }
-  const pad = (hi - lo) * 0.08 || 1;
+  const pad = (hi - lo) * 0.1 || 1;
   lo -= pad; hi += pad;
   const ys = (v) => mt + (1 - (v - lo) / (hi - lo)) * (H - mt - mb);
-  let svg = "";
+  let defs = "", svg = "";
   for (let i = 0; i <= 3; i++) {
     const v = lo + ((hi - lo) * i) / 3;
-    svg += `<line class="grid-line" x1="${ml}" x2="${W - mr}" y1="${ys(v)}" y2="${ys(v)}"/><text class="axis" x="${ml - 4}" y="${ys(v) + 3}" text-anchor="end">${fmt(v, c.digits || 0)}</text>`;
+    svg += `<line class="grid-line" x1="${ml}" x2="${W - mr}" y1="${ys(v)}" y2="${ys(v)}"/><text class="axis" x="${ml - 5}" y="${ys(v) + 3}" text-anchor="end">${fmt(v, c.digits || 0)}</text>`;
   }
   if (c.normal) svg += `<rect class="band" x="${ml}" width="${W - ml - mr}" y="${ys(c.normal[1])}" height="${ys(c.normal[0]) - ys(c.normal[1])}"/>`;
   for (const s of spans) {
     const x0 = Math.max(ml, xs(s.start)), x1 = Math.min(W - mr, xs(s.end));
     if (x1 > x0) svg += `<rect class="alert-span ${s.sev}" x="${x0}" width="${x1 - x0}" y="${mt}" height="${H - mt - mb}"><title>${esc(cap(s.cat))}</title></rect><line class="alert-mark" x1="${x0}" x2="${x0}" y1="${mt}" y2="${H - mb}"/>`;
   }
-  for (const k of c.keys) {
-    let d = "", pen = false;
+  c.keys.forEach((k, j) => {
+    const gid = `g-${k}`;
+    defs += `<linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${COLORS[k]}" stop-opacity="${j ? 0.12 : 0.35}"/><stop offset="1" stop-color="${COLORS[k]}" stop-opacity="0"/></linearGradient>`;
+    const segs = [];
+    let cur = [];
     for (const p of points) {
-      if (p[k] == null) { pen = false; continue; }
-      d += `${pen ? "L" : "M"}${xs(p.ts).toFixed(1)},${ys(p[k]).toFixed(1)}`;
-      pen = true;
+      if (p[k] == null) { if (cur.length) segs.push(cur); cur = []; continue; }
+      cur.push([xs(p.ts), ys(p[k])]);
     }
-    svg += `<path d="${d}" fill="none" stroke="${COLORS[k]}" stroke-width="1.6" stroke-linejoin="round"/>`;
+    if (cur.length) segs.push(cur);
+    for (const seg of segs) {
+      const line = seg.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
+      const area = `${line}L${seg[seg.length - 1][0].toFixed(1)},${H - mb}L${seg[0][0].toFixed(1)},${H - mb}Z`;
+      svg += `<path d="${area}" fill="url(#${gid})" stroke="none"/>`;
+      svg += `<path d="${line}" fill="none" stroke="${COLORS[k]}" stroke-width="1.7" stroke-linejoin="round" style="filter:drop-shadow(0 0 3px ${COLORS[k]}88)"/>`;
+    }
+  });
+  for (let i = 0; i <= 4; i++) {
+    const t = since + ((now - since) * i) / 4;
+    svg += `<text class="axis" x="${xs(t)}" y="${H - 3}" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}">${fmtClock(t).slice(0, 5)}</text>`;
   }
-  const ticks = 4;
-  for (let i = 0; i <= ticks; i++) {
-    const t = since + ((now - since) * i) / ticks;
-    svg += `<text class="axis" x="${xs(t)}" y="${H - 3}" text-anchor="${i === 0 ? "start" : i === ticks ? "end" : "middle"}">${fmtClock(t).slice(0, 5)}</text>`;
-  }
-  return `<div class="chart"><div class="chart-head"><b>${c.title}</b><span>${lastTxt} ${c.unit}</span></div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${svg}</svg></div>`;
+  return `<div class="chart"><div class="chart-head"><b>${c.title}</b><span>${lastTxt} ${c.unit}</span></div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs>${defs}</defs>${svg}</svg></div>`;
 }
 
 // -------------------------------------------------------------- evaluation
@@ -559,8 +664,8 @@ async function loadEval() {
   const maxDelay = Math.max(...rows.map((r) => r.delay_median_s || 0));
   const reduction = base && base.false_alarms_per_patient_day ? 100 * (1 - ours.false_alarms_per_patient_day / base.false_alarms_per_patient_day) : null;
 
-  let html = `<h2 style="margin:6px 0 4px">Held-out test ward</h2>
-  <p class="muted" style="margin:0 0 12px">${ev.cohort.patients} patients × ${ev.cohort.hours} h (seed ${ev.cohort.seed}, never seen in training) ·
+  let html = `<h2 class="page">Held-out test ward</h2>
+  <p class="muted" style="margin:0">${ev.cohort.patients} patients × ${ev.cohort.hours} h (seed ${ev.cohort.seed}, never seen in training) ·
   ${ev.cohort.events} clinical events · ${ev.cohort.artifacts.toLocaleString()} artefacts / non-actionable episodes · ${ev.cohort.readings.toLocaleString()} readings</p>
   <div class="hero">
     <div class="kpi good"><label>False alarms vs. bedside limits</label><b>${reduction == null ? "–" : "−" + fmt(reduction, 1) + "%"}</b><small>${fmt(base?.false_alarms_per_patient_day, 1)} → ${fmt(ours.false_alarms_per_patient_day, 2)} per patient-day</small></div>
@@ -568,22 +673,23 @@ async function loadEval() {
     <div class="kpi"><label>Alert precision (PPV)</label><b>${fmt(100 * ours.ppv, 1)}%</b><small>bedside limits: ${fmt(100 * (base?.ppv || 0), 1)}%</small></div>
     <div class="kpi"><label>Median detection delay</label><b>${fmt(ours.delay_median_s / 60, 1)} min</b><small>from physiological onset · p90 ${fmt(ours.delay_p90_s / 60, 1)} min</small></div>
   </div>
+  <section class="card"><div class="card-title"><span>Detector comparison</span><small>same data, same alert state machine</small></div>
   <table class="table"><thead><tr><th>Detector</th><th class="desc">How it decides</th><th>Recall</th><th>Missed</th><th>PPV</th><th>False alarms / patient-day</th><th>Median delay</th><th>p90 delay</th></tr></thead><tbody>`;
   for (const r of rows) {
     html += `<tr class="${r.detector === ev.primary ? "ours" : ""}"><td>${esc(r.detector)}</td><td class="desc">${esc(DETECTOR_INFO[r.detector] || "")}</td>
       <td>${fmt(100 * r.recall, 1)}%</td><td>${r.missed}</td><td>${fmt(100 * (r.ppv || 0), 1)}%</td>
       <td>${bar(r.false_alarms_per_patient_day, maxFa, true)}</td><td>${bar(r.delay_median_s, maxDelay, false, 0, " s")}</td><td>${fmt(r.delay_p90_s)} s</td></tr>`;
   }
-  html += "</tbody></table>";
+  html += "</tbody></table></section>";
 
   const lat = ev.latency || {};
-  html += `<div class="two" style="margin-top:12px">
-    <div class="card"><h2>Throughput &amp; processing latency</h2>
-      <p class="muted">Offline replay, all six detectors at once, single Python process.</p>
+  html += `<div class="two">
+    <div class="card"><div class="card-title"><span>Throughput &amp; processing cost</span></div>
+      <p class="muted" style="margin:0">Offline replay, all six detectors at once, one Python process.</p>
       <ol><li><code>${fmt(lat.mean_us_per_reading, 0)} µs</code> mean processing time per reading</li>
-      <li><code>${Math.round(lat.readings_per_s || 0).toLocaleString()}</code> readings / s → ~${Math.round((lat.readings_per_s || 0) / 0.2).toLocaleString()} beds at one reading every 5 s</li>
-      <li>Live end-to-end latency is shown in the header and measured by <code>vitalwatch bench</code>.</li></ol></div>
-    <div class="card"><h2>Model</h2>${mo.available ? `<p class="muted">Gradient-boosted trees, ${mo.gbm.iterations} iterations · validation AUROC <b>${mo.reading_level.gbm_auroc}</b>, AUPRC <b>${mo.reading_level.gbm_auprc}</b> · Isolation Forest AUROC ${mo.reading_level.iforest_auroc}</p>
+      <li><code>${Math.round(lat.readings_per_s || 0).toLocaleString()}</code> readings / s → ~${Math.round((lat.readings_per_s || 0) * 5).toLocaleString()} beds at one reading every 5 s</li>
+      <li>Live end-to-end latency is shown on the ward view and measured by <code>vitalwatch bench</code>.</li></ol></div>
+    <div class="card"><div class="card-title"><span>Model</span></div>${mo.available ? `<p class="muted" style="margin:0">Gradient-boosted trees, ${mo.gbm.iterations} iterations · validation AUROC <b>${mo.reading_level.gbm_auroc}</b>, AUPRC <b>${mo.reading_level.gbm_auprc}</b> · Isolation Forest AUROC ${mo.reading_level.iforest_auroc}</p>
       <ol>${mo.feature_importance.slice(0, 6).map((f) => `<li><code>${esc(f.feature)}</code> ${fmt(f.importance, 3)}</li>`).join("")}</ol>` : '<p class="muted">No model trained.</p>'}</div>
   </div>`;
 
@@ -605,17 +711,16 @@ async function loadAudit() {
 
 let hashApplied = false;
 function applyView() {
-  // #view=eval|audit switches tab straight away (those views don't need live data)
+  // #view=eval|audit switches view straight away (those views don't need live data)
   const view = new URLSearchParams(location.hash.slice(1)).get("view");
-  if (view) $(`.tab[data-view="${CSS.escape(view)}"]`)?.click();
+  if (view) $(`.nav[data-view="${CSS.escape(view)}"]`)?.click();
 }
 
 function applyHash() {
   // #patient=PT-XXXX opens that patient, #patient=top the most acute one - once live data has arrived
   if (hashApplied) return;
   hashApplied = true;
-  const params = new URLSearchParams(location.hash.slice(1));
-  let pid = params.get("patient");
+  let pid = new URLSearchParams(location.hash.slice(1)).get("patient");
   if (pid === "top") pid = [...state.patients.keys()].sort((a, b) => acuity(b) - acuity(a))[0];
   if (pid && state.patients.has(pid)) openDrawer(pid);
 }
@@ -623,10 +728,9 @@ function applyHash() {
 // ------------------------------------------------------------------ wiring
 
 function wire() {
-  $$(".tab").forEach((b) => b.addEventListener("click", () => {
-    $$(".tab").forEach((x) => x.classList.toggle("active", x === b));
+  $$(".nav").forEach((b) => b.addEventListener("click", () => {
+    $$(".nav").forEach((x) => x.classList.toggle("active", x === b));
     for (const v of ["ward", "eval", "audit"]) $(`#view-${v}`).classList.toggle("hidden", v !== b.dataset.view);
-    $("#kpis").classList.toggle("hidden", b.dataset.view !== "ward");
     if (b.dataset.view === "eval" && !state.evalLoaded) loadEval();
     if (b.dataset.view === "audit") loadAudit();
   }));
