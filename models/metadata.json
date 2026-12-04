@@ -1,0 +1,741 @@
+{
+  "trained_at": "2026-12-04T18:05:22+00:00",
+  "quick": false,
+  "python": "3.12.10",
+  "sklearn": "1.9.1",
+  "label": "event intensity >= 0.2",
+  "train": {
+    "seeds": [
+      101,
+      102,
+      103,
+      104
+    ],
+    "patients_per_seed": 24,
+    "hours": 24,
+    "rows": 664168,
+    "positive_rate": 0.2687,
+    "artefact_rows": 0.2671
+  },
+  "validation": {
+    "seed": 201,
+    "patients": 24,
+    "hours": 24,
+    "events": 55
+  },
+  "gbm": {
+    "iterations": 400,
+    "learning_rate": 0.08,
+    "max_leaf_nodes": 31
+  },
+  "iforest": {
+    "n_estimators": 200,
+    "max_samples": 512,
+    "q50": 0.4010948080446116,
+    "q999": 0.5715751376721354
+  },
+  "reading_level": {
+    "gbm_auroc": 0.9981,
+    "gbm_auprc": 0.9913,
+    "gbm_brier": 0.0047,
+    "iforest_auroc": 0.9204,
+    "iforest_auprc": 0.5927,
+    "positive_rate": 0.0838
+  },
+  "selection_rule": "event recall >= 0.95; then fewest false alarms / patient-day (differences < max(0.1, 10%) treated as ties); then shortest median delay",
+  "thresholds": {
+    "ml": 0.93,
+    "iforest": 0.75,
+    "hybrid_veto": 0.6,
+    "hybrid_confident": 0.95
+  },
+  "sweeps": {
+    "ml": [
+      {
+        "threshold": 0.3,
+        "recall": 1.0,
+        "ppv": 0.625,
+        "false_alarms_per_patient_day": 1.38,
+        "delay_median_s": 185.0
+      },
+      {
+        "threshold": 0.5,
+        "recall": 1.0,
+        "ppv": 0.733,
+        "false_alarms_per_patient_day": 0.84,
+        "delay_median_s": 200.0
+      },
+      {
+        "threshold": 0.7,
+        "recall": 1.0,
+        "ppv": 0.879,
+        "false_alarms_per_patient_day": 0.34,
+        "delay_median_s": 200.0
+      },
+      {
+        "threshold": 0.8,
+        "recall": 1.0,
+        "ppv": 0.905,
+        "false_alarms_per_patient_day": 0.25,
+        "delay_median_s": 215.0
+      },
+      {
+        "threshold": 0.85,
+        "recall": 1.0,
+        "ppv": 0.905,
+        "false_alarms_per_patient_day": 0.25,
+        "delay_median_s": 215.0
+      },
+      {
+        "threshold": 0.9,
+        "recall": 1.0,
+        "ppv": 0.918,
+        "false_alarms_per_patient_day": 0.21,
+        "delay_median_s": 225.0
+      },
+      {
+        "threshold": 0.93,
+        "recall": 0.982,
+        "ppv": 0.932,
+        "false_alarms_per_patient_day": 0.17,
+        "delay_median_s": 227.5
+      },
+      {
+        "threshold": 0.95,
+        "recall": 0.982,
+        "ppv": 0.932,
+        "false_alarms_per_patient_day": 0.17,
+        "delay_median_s": 227.5
+      },
+      {
+        "threshold": 0.97,
+        "recall": 0.982,
+        "ppv": 0.948,
+        "false_alarms_per_patient_day": 0.13,
+        "delay_median_s": 230.0
+      },
+      {
+        "threshold": 0.98,
+        "recall": 0.982,
+        "ppv": 0.933,
+        "false_alarms_per_patient_day": 0.17,
+        "delay_median_s": 230.0
+      },
+      {
+        "threshold": 0.99,
+        "recall": 0.982,
+        "ppv": 0.951,
+        "false_alarms_per_patient_day": 0.13,
+        "delay_median_s": 247.5
+      },
+      {
+        "threshold": 0.995,
+        "recall": 0.982,
+        "ppv": 0.967,
+        "false_alarms_per_patient_day": 0.08,
+        "delay_median_s": 267.5
+      }
+    ],
+    "iforest": [
+      {
+        "threshold": 0.5,
+        "recall": 0.927,
+        "ppv": 0.085,
+        "false_alarms_per_patient_day": 39.06,
+        "delay_median_s": 245.0
+      },
+      {
+        "threshold": 0.6,
+        "recall": 0.964,
+        "ppv": 0.107,
+        "false_alarms_per_patient_day": 31.43,
+        "delay_median_s": 240.0
+      },
+      {
+        "threshold": 0.75,
+        "recall": 0.982,
+        "ppv": 0.165,
+        "false_alarms_per_patient_day": 19.68,
+        "delay_median_s": 315.0
+      },
+      {
+        "threshold": 0.9,
+        "recall": 0.945,
+        "ppv": 0.266,
+        "false_alarms_per_patient_day": 9.82,
+        "delay_median_s": 397.5
+      },
+      {
+        "threshold": 1.0,
+        "recall": 0.891,
+        "ppv": 0.364,
+        "false_alarms_per_patient_day": 5.71,
+        "delay_median_s": 560.0
+      },
+      {
+        "threshold": 1.25,
+        "recall": 0.473,
+        "ppv": 0.563,
+        "false_alarms_per_patient_day": 1.3,
+        "delay_median_s": 922.5
+      },
+      {
+        "threshold": 1.5,
+        "recall": 0.182,
+        "ppv": 1.0,
+        "false_alarms_per_patient_day": 0.0,
+        "delay_median_s": 1522.5
+      },
+      {
+        "threshold": 2.0,
+        "recall": 0.0,
+        "ppv": null,
+        "false_alarms_per_patient_day": 0.0,
+        "delay_median_s": null
+      }
+    ],
+    "hybrid": [
+      {
+        "veto": 0.1,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.807,
+        "false_alarms_per_patient_day": 2.18,
+        "delay_median_s": 210.0
+      },
+      {
+        "veto": 0.1,
+        "confident": 0.97,
+        "recall": 1.0,
+        "ppv": 0.807,
+        "false_alarms_per_patient_day": 2.18,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.1,
+        "confident": 0.98,
+        "recall": 1.0,
+        "ppv": 0.804,
+        "false_alarms_per_patient_day": 2.22,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.1,
+        "confident": 0.99,
+        "recall": 1.0,
+        "ppv": 0.807,
+        "false_alarms_per_patient_day": 2.18,
+        "delay_median_s": 225.0
+      },
+      {
+        "veto": 0.1,
+        "confident": 1.01,
+        "recall": 1.0,
+        "ppv": 0.754,
+        "false_alarms_per_patient_day": 2.14,
+        "delay_median_s": 290.0
+      },
+      {
+        "veto": 0.2,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.829,
+        "false_alarms_per_patient_day": 1.89,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.2,
+        "confident": 0.97,
+        "recall": 1.0,
+        "ppv": 0.829,
+        "false_alarms_per_patient_day": 1.89,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.2,
+        "confident": 0.98,
+        "recall": 1.0,
+        "ppv": 0.826,
+        "false_alarms_per_patient_day": 1.93,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.2,
+        "confident": 0.99,
+        "recall": 1.0,
+        "ppv": 0.829,
+        "false_alarms_per_patient_day": 1.89,
+        "delay_median_s": 230.0
+      },
+      {
+        "veto": 0.2,
+        "confident": 1.01,
+        "recall": 1.0,
+        "ppv": 0.78,
+        "false_alarms_per_patient_day": 1.85,
+        "delay_median_s": 290.0
+      },
+      {
+        "veto": 0.3,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.841,
+        "false_alarms_per_patient_day": 1.72,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.3,
+        "confident": 0.97,
+        "recall": 1.0,
+        "ppv": 0.841,
+        "false_alarms_per_patient_day": 1.72,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.3,
+        "confident": 0.98,
+        "recall": 1.0,
+        "ppv": 0.838,
+        "false_alarms_per_patient_day": 1.76,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.3,
+        "confident": 0.99,
+        "recall": 1.0,
+        "ppv": 0.841,
+        "false_alarms_per_patient_day": 1.72,
+        "delay_median_s": 230.0
+      },
+      {
+        "veto": 0.3,
+        "confident": 1.01,
+        "recall": 1.0,
+        "ppv": 0.795,
+        "false_alarms_per_patient_day": 1.68,
+        "delay_median_s": 290.0
+      },
+      {
+        "veto": 0.4,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.851,
+        "false_alarms_per_patient_day": 1.59,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.4,
+        "confident": 0.97,
+        "recall": 1.0,
+        "ppv": 0.851,
+        "false_alarms_per_patient_day": 1.59,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.4,
+        "confident": 0.98,
+        "recall": 1.0,
+        "ppv": 0.848,
+        "false_alarms_per_patient_day": 1.64,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.4,
+        "confident": 0.99,
+        "recall": 1.0,
+        "ppv": 0.851,
+        "false_alarms_per_patient_day": 1.59,
+        "delay_median_s": 230.0
+      },
+      {
+        "veto": 0.4,
+        "confident": 1.01,
+        "recall": 1.0,
+        "ppv": 0.807,
+        "false_alarms_per_patient_day": 1.55,
+        "delay_median_s": 290.0
+      },
+      {
+        "veto": 0.5,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.865,
+        "false_alarms_per_patient_day": 1.43,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.5,
+        "confident": 0.97,
+        "recall": 1.0,
+        "ppv": 0.865,
+        "false_alarms_per_patient_day": 1.43,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.5,
+        "confident": 0.98,
+        "recall": 1.0,
+        "ppv": 0.861,
+        "false_alarms_per_patient_day": 1.47,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.5,
+        "confident": 0.99,
+        "recall": 1.0,
+        "ppv": 0.865,
+        "false_alarms_per_patient_day": 1.43,
+        "delay_median_s": 230.0
+      },
+      {
+        "veto": 0.5,
+        "confident": 1.01,
+        "recall": 1.0,
+        "ppv": 0.824,
+        "false_alarms_per_patient_day": 1.38,
+        "delay_median_s": 295.0
+      },
+      {
+        "veto": 0.6,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.879,
+        "false_alarms_per_patient_day": 1.26,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.6,
+        "confident": 0.97,
+        "recall": 1.0,
+        "ppv": 0.879,
+        "false_alarms_per_patient_day": 1.26,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.6,
+        "confident": 0.98,
+        "recall": 1.0,
+        "ppv": 0.875,
+        "false_alarms_per_patient_day": 1.3,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.6,
+        "confident": 0.99,
+        "recall": 1.0,
+        "ppv": 0.878,
+        "false_alarms_per_patient_day": 1.26,
+        "delay_median_s": 230.0
+      },
+      {
+        "veto": 0.6,
+        "confident": 1.01,
+        "recall": 1.0,
+        "ppv": 0.842,
+        "false_alarms_per_patient_day": 1.22,
+        "delay_median_s": 295.0
+      },
+      {
+        "veto": 0.7,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.875,
+        "false_alarms_per_patient_day": 1.3,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.7,
+        "confident": 0.97,
+        "recall": 1.0,
+        "ppv": 0.875,
+        "false_alarms_per_patient_day": 1.3,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.7,
+        "confident": 0.98,
+        "recall": 1.0,
+        "ppv": 0.871,
+        "false_alarms_per_patient_day": 1.34,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.7,
+        "confident": 0.99,
+        "recall": 1.0,
+        "ppv": 0.874,
+        "false_alarms_per_patient_day": 1.3,
+        "delay_median_s": 235.0
+      },
+      {
+        "veto": 0.7,
+        "confident": 1.01,
+        "recall": 1.0,
+        "ppv": 0.837,
+        "false_alarms_per_patient_day": 1.26,
+        "delay_median_s": 295.0
+      },
+      {
+        "veto": 0.8,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.875,
+        "false_alarms_per_patient_day": 1.3,
+        "delay_median_s": 215.0
+      },
+      {
+        "veto": 0.8,
+        "confident": 0.97,
+        "recall": 1.0,
+        "ppv": 0.875,
+        "false_alarms_per_patient_day": 1.3,
+        "delay_median_s": 225.0
+      },
+      {
+        "veto": 0.8,
+        "confident": 0.98,
+        "recall": 1.0,
+        "ppv": 0.871,
+        "false_alarms_per_patient_day": 1.34,
+        "delay_median_s": 230.0
+      },
+      {
+        "veto": 0.8,
+        "confident": 0.99,
+        "recall": 1.0,
+        "ppv": 0.874,
+        "false_alarms_per_patient_day": 1.3,
+        "delay_median_s": 235.0
+      },
+      {
+        "veto": 0.8,
+        "confident": 1.01,
+        "recall": 1.0,
+        "ppv": 0.837,
+        "false_alarms_per_patient_day": 1.26,
+        "delay_median_s": 295.0
+      },
+      {
+        "veto": 0.9,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.882,
+        "false_alarms_per_patient_day": 1.22,
+        "delay_median_s": 225.0
+      },
+      {
+        "veto": 0.9,
+        "confident": 0.97,
+        "recall": 1.0,
+        "ppv": 0.882,
+        "false_alarms_per_patient_day": 1.22,
+        "delay_median_s": 230.0
+      },
+      {
+        "veto": 0.9,
+        "confident": 0.98,
+        "recall": 1.0,
+        "ppv": 0.878,
+        "false_alarms_per_patient_day": 1.26,
+        "delay_median_s": 230.0
+      },
+      {
+        "veto": 0.9,
+        "confident": 0.99,
+        "recall": 1.0,
+        "ppv": 0.881,
+        "false_alarms_per_patient_day": 1.22,
+        "delay_median_s": 235.0
+      },
+      {
+        "veto": 0.9,
+        "confident": 1.01,
+        "recall": 1.0,
+        "ppv": 0.846,
+        "false_alarms_per_patient_day": 1.17,
+        "delay_median_s": 305.0
+      }
+    ]
+  },
+  "feature_importance": [
+    {
+      "feature": "temp_l_std",
+      "importance": 0.0129
+    },
+    {
+      "feature": "rr_dev",
+      "importance": 0.0045
+    },
+    {
+      "feature": "temp_s_max",
+      "importance": 0.0032
+    },
+    {
+      "feature": "spo2_dev",
+      "importance": 0.0028
+    },
+    {
+      "feature": "hr_dev",
+      "importance": 0.0028
+    },
+    {
+      "feature": "temp_l_mean",
+      "importance": 0.0028
+    },
+    {
+      "feature": "temp_dev",
+      "importance": 0.0024
+    },
+    {
+      "feature": "si_l_dev",
+      "importance": 0.002
+    },
+    {
+      "feature": "si_s_std",
+      "importance": 0.0019
+    },
+    {
+      "feature": "temp_l_dev",
+      "importance": 0.0018
+    },
+    {
+      "feature": "hr_s_std",
+      "importance": 0.0011
+    },
+    {
+      "feature": "hr_last",
+      "importance": 0.001
+    },
+    {
+      "feature": "hr_l_dev",
+      "importance": 0.0009
+    },
+    {
+      "feature": "si_dev",
+      "importance": 0.0009
+    },
+    {
+      "feature": "spo2_l_std",
+      "importance": 0.0008
+    },
+    {
+      "feature": "rr_l_dev",
+      "importance": 0.0007
+    },
+    {
+      "feature": "sbp_l_dev",
+      "importance": 0.0007
+    },
+    {
+      "feature": "temp_l_slope",
+      "importance": 0.0006
+    },
+    {
+      "feature": "spo2_s_std",
+      "importance": 0.0006
+    },
+    {
+      "feature": "hr_l_std",
+      "importance": 0.0006
+    }
+  ],
+  "n_features": 89,
+  "train_seconds": 763.5,
+  "validation_choice": {
+    "ml": {
+      "detector": "ml",
+      "events": 55,
+      "detected": 54,
+      "missed": 1,
+      "recall": 0.982,
+      "alarms": 59,
+      "true_alarms": 55,
+      "false_alarms": 4,
+      "ppv": 0.932,
+      "false_alarms_per_patient_day": 0.17,
+      "alarms_per_patient_day": 2.48,
+      "true_alarms_per_detected_event": 1.02,
+      "delay_median_s": 227.5,
+      "delay_p90_s": 449.0,
+      "delay_mean_s": 275.5,
+      "false_by_cause": {
+        "exertion": 1,
+        "normal variation": 2,
+        "low_perfusion": 1
+      },
+      "false_by_category": {
+        "deterioration (model)": 4
+      },
+      "params": {
+        "threshold": 0.93
+      }
+    },
+    "iforest": {
+      "detector": "iforest",
+      "events": 55,
+      "detected": 54,
+      "missed": 1,
+      "recall": 0.982,
+      "alarms": 562,
+      "true_alarms": 93,
+      "false_alarms": 469,
+      "ppv": 0.165,
+      "false_alarms_per_patient_day": 19.68,
+      "alarms_per_patient_day": 23.58,
+      "true_alarms_per_detected_event": 1.72,
+      "delay_median_s": 315.0,
+      "delay_p90_s": 1213.5,
+      "delay_mean_s": 585.2,
+      "false_by_cause": {
+        "exertion": 96,
+        "low_perfusion": 35,
+        "motion": 200,
+        "spo2_probe_off": 54,
+        "lead_off": 11,
+        "nibp_cuff": 41,
+        "temp_probe": 30,
+        "normal variation": 2
+      },
+      "false_by_category": {
+        "anomaly": 469
+      },
+      "params": {
+        "threshold": 0.75
+      }
+    },
+    "hybrid": {
+      "detector": "hybrid",
+      "events": 55,
+      "detected": 55,
+      "missed": 0,
+      "recall": 1.0,
+      "alarms": 247,
+      "true_alarms": 217,
+      "false_alarms": 30,
+      "ppv": 0.879,
+      "false_alarms_per_patient_day": 1.26,
+      "alarms_per_patient_day": 10.36,
+      "true_alarms_per_detected_event": 3.95,
+      "delay_median_s": 215.0,
+      "delay_p90_s": 506.0,
+      "delay_mean_s": 291.7,
+      "false_by_cause": {
+        "low_perfusion": 10,
+        "exertion": 17,
+        "normal variation": 2,
+        "lead_off": 1
+      },
+      "false_by_category": {
+        "deterioration (NEWS2)": 23,
+        "hypoxaemia": 3,
+        "tachypnoea": 2,
+        "tachycardia": 1,
+        "deterioration (model)": 1
+      },
+      "params": {
+        "veto": 0.6,
+        "confident": 0.95
+      }
+    }
+  }
+}

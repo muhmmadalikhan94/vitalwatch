@@ -1,0 +1,716 @@
+{
+  "generated_at": "2026-12-04T18:41:46+00:00",
+  "primary": "hybrid",
+  "cohort": {
+    "seed": 301,
+    "patients": 48,
+    "hours": 24.0,
+    "patient_days": 47.67,
+    "readings": 829440,
+    "events": 153,
+    "events_by_kind": {
+      "pyrexia": 17,
+      "resp_distress": 21,
+      "hypoxaemia": 22,
+      "bradycardia": 12,
+      "tachycardia": 25,
+      "hypertensive": 17,
+      "sepsis": 19,
+      "hypotension": 20
+    },
+    "artifacts": 5970,
+    "artifacts_by_kind": {
+      "spo2_probe_off": 1758,
+      "nibp_cuff": 695,
+      "exertion": 445,
+      "motion": 1706,
+      "low_perfusion": 599,
+      "lead_off": 484,
+      "temp_probe": 283
+    }
+  },
+  "thresholds": {
+    "ml": 0.93,
+    "iforest": 0.75,
+    "hybrid_veto": 0.6,
+    "hybrid_confident": 0.95
+  },
+  "detectors": [
+    {
+      "detector": "threshold",
+      "events": 153,
+      "detected": 153,
+      "missed": 0,
+      "recall": 1.0,
+      "alarms": 11018,
+      "true_alarms": 5448,
+      "false_alarms": 5570,
+      "ppv": 0.494,
+      "false_alarms_per_patient_day": 116.85,
+      "alarms_per_patient_day": 231.15,
+      "true_alarms_per_detected_event": 35.61,
+      "delay_median_s": 175.0,
+      "delay_p90_s": 657.0,
+      "delay_mean_s": 299.5,
+      "false_by_cause": {
+        "spo2_probe_off": 733,
+        "lead_off": 54,
+        "temp_probe": 251,
+        "low_perfusion": 1118,
+        "motion": 2221,
+        "exertion": 504,
+        "nibp_cuff": 260,
+        "normal variation": 429
+      },
+      "false_by_category": {
+        "hypoxaemia": 3091,
+        "hypothermia": 239,
+        "tachycardia": 1123,
+        "hypotension": 627,
+        "tachypnoea": 304,
+        "hypertension": 91,
+        "bradypnoea": 95
+      },
+      "per_kind": {
+        "bradycardia": {
+          "events": 12,
+          "detected": 12,
+          "recall": 1.0,
+          "median_delay_s": 92.5
+        },
+        "hypertensive": {
+          "events": 17,
+          "detected": 17,
+          "recall": 1.0,
+          "median_delay_s": 400.0
+        },
+        "hypotension": {
+          "events": 20,
+          "detected": 20,
+          "recall": 1.0,
+          "median_delay_s": 245.0
+        },
+        "hypoxaemia": {
+          "events": 22,
+          "detected": 22,
+          "recall": 1.0,
+          "median_delay_s": 95.0
+        },
+        "pyrexia": {
+          "events": 17,
+          "detected": 17,
+          "recall": 1.0,
+          "median_delay_s": 620.0
+        },
+        "resp_distress": {
+          "events": 21,
+          "detected": 21,
+          "recall": 1.0,
+          "median_delay_s": 210.0
+        },
+        "sepsis": {
+          "events": 19,
+          "detected": 19,
+          "recall": 1.0,
+          "median_delay_s": 645.0
+        },
+        "tachycardia": {
+          "events": 25,
+          "detected": 25,
+          "recall": 1.0,
+          "median_delay_s": 110.0
+        }
+      }
+    },
+    {
+      "detector": "rules",
+      "events": 153,
+      "detected": 152,
+      "missed": 1,
+      "recall": 0.993,
+      "alarms": 1234,
+      "true_alarms": 547,
+      "false_alarms": 687,
+      "ppv": 0.443,
+      "false_alarms_per_patient_day": 14.41,
+      "alarms_per_patient_day": 25.89,
+      "true_alarms_per_detected_event": 3.6,
+      "delay_median_s": 257.5,
+      "delay_p90_s": 1149.0,
+      "delay_mean_s": 459.7,
+      "false_by_cause": {
+        "low_perfusion": 526,
+        "exertion": 113,
+        "normal variation": 36,
+        "lead_off": 4,
+        "temp_probe": 5,
+        "motion": 2,
+        "spo2_probe_off": 1
+      },
+      "false_by_category": {
+        "hypoxaemia": 387,
+        "deterioration (NEWS2)": 268,
+        "tachypnoea": 15,
+        "hypotension": 9,
+        "tachycardia": 6,
+        "hypothermia": 1,
+        "hypertension": 1
+      },
+      "per_kind": {
+        "bradycardia": {
+          "events": 12,
+          "detected": 11,
+          "recall": 0.9167,
+          "median_delay_s": 155.0
+        },
+        "hypertensive": {
+          "events": 17,
+          "detected": 17,
+          "recall": 1.0,
+          "median_delay_s": 495.0
+        },
+        "hypotension": {
+          "events": 20,
+          "detected": 20,
+          "recall": 1.0,
+          "median_delay_s": 337.5
+        },
+        "hypoxaemia": {
+          "events": 22,
+          "detected": 22,
+          "recall": 1.0,
+          "median_delay_s": 167.5
+        },
+        "pyrexia": {
+          "events": 17,
+          "detected": 17,
+          "recall": 1.0,
+          "median_delay_s": 930.0
+        },
+        "resp_distress": {
+          "events": 21,
+          "detected": 21,
+          "recall": 1.0,
+          "median_delay_s": 230.0
+        },
+        "sepsis": {
+          "events": 19,
+          "detected": 19,
+          "recall": 1.0,
+          "median_delay_s": 1155.0
+        },
+        "tachycardia": {
+          "events": 25,
+          "detected": 25,
+          "recall": 1.0,
+          "median_delay_s": 160.0
+        }
+      }
+    },
+    {
+      "detector": "baseline",
+      "events": 153,
+      "detected": 150,
+      "missed": 3,
+      "recall": 0.98,
+      "alarms": 678,
+      "true_alarms": 185,
+      "false_alarms": 493,
+      "ppv": 0.273,
+      "false_alarms_per_patient_day": 10.34,
+      "alarms_per_patient_day": 14.22,
+      "true_alarms_per_detected_event": 1.23,
+      "delay_median_s": 310.0,
+      "delay_p90_s": 907.0,
+      "delay_mean_s": 514.0,
+      "false_by_cause": {
+        "exertion": 181,
+        "low_perfusion": 306,
+        "normal variation": 5,
+        "temp_probe": 1
+      },
+      "false_by_category": {
+        "deterioration (baseline drift)": 493
+      },
+      "per_kind": {
+        "bradycardia": {
+          "events": 12,
+          "detected": 11,
+          "recall": 0.9167,
+          "median_delay_s": 215.0
+        },
+        "hypertensive": {
+          "events": 17,
+          "detected": 17,
+          "recall": 1.0,
+          "median_delay_s": 390.0
+        },
+        "hypotension": {
+          "events": 20,
+          "detected": 19,
+          "recall": 0.95,
+          "median_delay_s": 360.0
+        },
+        "hypoxaemia": {
+          "events": 22,
+          "detected": 22,
+          "recall": 1.0,
+          "median_delay_s": 240.0
+        },
+        "pyrexia": {
+          "events": 17,
+          "detected": 16,
+          "recall": 0.9412,
+          "median_delay_s": 542.5
+        },
+        "resp_distress": {
+          "events": 21,
+          "detected": 21,
+          "recall": 1.0,
+          "median_delay_s": 280.0
+        },
+        "sepsis": {
+          "events": 19,
+          "detected": 19,
+          "recall": 1.0,
+          "median_delay_s": 1260.0
+        },
+        "tachycardia": {
+          "events": 25,
+          "detected": 25,
+          "recall": 1.0,
+          "median_delay_s": 215.0
+        }
+      }
+    },
+    {
+      "detector": "iforest",
+      "events": 153,
+      "detected": 150,
+      "missed": 3,
+      "recall": 0.98,
+      "alarms": 1033,
+      "true_alarms": 267,
+      "false_alarms": 766,
+      "ppv": 0.258,
+      "false_alarms_per_patient_day": 16.07,
+      "alarms_per_patient_day": 21.67,
+      "true_alarms_per_detected_event": 1.78,
+      "delay_median_s": 322.5,
+      "delay_p90_s": 1513.5,
+      "delay_mean_s": 608.0,
+      "false_by_cause": {
+        "spo2_probe_off": 79,
+        "motion": 333,
+        "exertion": 159,
+        "low_perfusion": 75,
+        "temp_probe": 69,
+        "nibp_cuff": 32,
+        "lead_off": 18,
+        "normal variation": 1
+      },
+      "false_by_category": {
+        "anomaly": 766
+      },
+      "per_kind": {
+        "bradycardia": {
+          "events": 12,
+          "detected": 10,
+          "recall": 0.8333,
+          "median_delay_s": 205.0
+        },
+        "hypertensive": {
+          "events": 17,
+          "detected": 17,
+          "recall": 1.0,
+          "median_delay_s": 470.0
+        },
+        "hypotension": {
+          "events": 20,
+          "detected": 20,
+          "recall": 1.0,
+          "median_delay_s": 240.0
+        },
+        "hypoxaemia": {
+          "events": 22,
+          "detected": 22,
+          "recall": 1.0,
+          "median_delay_s": 235.0
+        },
+        "pyrexia": {
+          "events": 17,
+          "detected": 17,
+          "recall": 1.0,
+          "median_delay_s": 1195.0
+        },
+        "resp_distress": {
+          "events": 21,
+          "detected": 21,
+          "recall": 1.0,
+          "median_delay_s": 325.0
+        },
+        "sepsis": {
+          "events": 19,
+          "detected": 19,
+          "recall": 1.0,
+          "median_delay_s": 920.0
+        },
+        "tachycardia": {
+          "events": 25,
+          "detected": 24,
+          "recall": 0.96,
+          "median_delay_s": 150.0
+        }
+      }
+    },
+    {
+      "detector": "ml",
+      "events": 153,
+      "detected": 152,
+      "missed": 1,
+      "recall": 0.993,
+      "alarms": 156,
+      "true_alarms": 155,
+      "false_alarms": 1,
+      "ppv": 0.994,
+      "false_alarms_per_patient_day": 0.02,
+      "alarms_per_patient_day": 3.27,
+      "true_alarms_per_detected_event": 1.02,
+      "delay_median_s": 192.5,
+      "delay_p90_s": 679.0,
+      "delay_mean_s": 301.2,
+      "false_by_cause": {
+        "exertion": 1
+      },
+      "false_by_category": {
+        "deterioration (model)": 1
+      },
+      "per_kind": {
+        "bradycardia": {
+          "events": 12,
+          "detected": 12,
+          "recall": 1.0,
+          "median_delay_s": 87.5
+        },
+        "hypertensive": {
+          "events": 17,
+          "detected": 17,
+          "recall": 1.0,
+          "median_delay_s": 265.0
+        },
+        "hypotension": {
+          "events": 20,
+          "detected": 20,
+          "recall": 1.0,
+          "median_delay_s": 197.5
+        },
+        "hypoxaemia": {
+          "events": 22,
+          "detected": 21,
+          "recall": 0.9545,
+          "median_delay_s": 150.0
+        },
+        "pyrexia": {
+          "events": 17,
+          "detected": 17,
+          "recall": 1.0,
+          "median_delay_s": 435.0
+        },
+        "resp_distress": {
+          "events": 21,
+          "detected": 21,
+          "recall": 1.0,
+          "median_delay_s": 160.0
+        },
+        "sepsis": {
+          "events": 19,
+          "detected": 19,
+          "recall": 1.0,
+          "median_delay_s": 875.0
+        },
+        "tachycardia": {
+          "events": 25,
+          "detected": 25,
+          "recall": 1.0,
+          "median_delay_s": 130.0
+        }
+      }
+    },
+    {
+      "detector": "hybrid",
+      "events": 153,
+      "detected": 153,
+      "missed": 0,
+      "recall": 1.0,
+      "alarms": 703,
+      "true_alarms": 674,
+      "false_alarms": 29,
+      "ppv": 0.959,
+      "false_alarms_per_patient_day": 0.61,
+      "alarms_per_patient_day": 14.75,
+      "true_alarms_per_detected_event": 4.41,
+      "delay_median_s": 185.0,
+      "delay_p90_s": 689.0,
+      "delay_mean_s": 300.4,
+      "false_by_cause": {
+        "exertion": 20,
+        "low_perfusion": 8,
+        "normal variation": 1
+      },
+      "false_by_category": {
+        "deterioration (NEWS2)": 24,
+        "hypoxaemia": 3,
+        "tachycardia": 1,
+        "tachypnoea": 1
+      },
+      "per_kind": {
+        "bradycardia": {
+          "events": 12,
+          "detected": 12,
+          "recall": 1.0,
+          "median_delay_s": 87.5
+        },
+        "hypertensive": {
+          "events": 17,
+          "detected": 17,
+          "recall": 1.0,
+          "median_delay_s": 285.0
+        },
+        "hypotension": {
+          "events": 20,
+          "detected": 20,
+          "recall": 1.0,
+          "median_delay_s": 197.5
+        },
+        "hypoxaemia": {
+          "events": 22,
+          "detected": 22,
+          "recall": 1.0,
+          "median_delay_s": 135.0
+        },
+        "pyrexia": {
+          "events": 17,
+          "detected": 17,
+          "recall": 1.0,
+          "median_delay_s": 445.0
+        },
+        "resp_distress": {
+          "events": 21,
+          "detected": 21,
+          "recall": 1.0,
+          "median_delay_s": 165.0
+        },
+        "sepsis": {
+          "events": 19,
+          "detected": 19,
+          "recall": 1.0,
+          "median_delay_s": 890.0
+        },
+        "tachycardia": {
+          "events": 25,
+          "detected": 25,
+          "recall": 1.0,
+          "median_delay_s": 125.0
+        }
+      }
+    }
+  ],
+  "latency": {
+    "mean_us_per_reading": 289.4,
+    "readings_per_s": 3455.0,
+    "note": "offline replay, all detectors evaluated on every reading, single Python process"
+  },
+  "sweeps": {
+    "ml": [
+      {
+        "threshold": 0.2,
+        "recall": 1.0,
+        "ppv": 0.654,
+        "false_alarms_per_patient_day": 1.72,
+        "delay_median_s": 150.0
+      },
+      {
+        "threshold": 0.3,
+        "recall": 1.0,
+        "ppv": 0.77,
+        "false_alarms_per_patient_day": 0.99,
+        "delay_median_s": 150.0
+      },
+      {
+        "threshold": 0.5,
+        "recall": 1.0,
+        "ppv": 0.872,
+        "false_alarms_per_patient_day": 0.48,
+        "delay_median_s": 155.0
+      },
+      {
+        "threshold": 0.7,
+        "recall": 1.0,
+        "ppv": 0.951,
+        "false_alarms_per_patient_day": 0.17,
+        "delay_median_s": 165.0
+      },
+      {
+        "threshold": 0.8,
+        "recall": 1.0,
+        "ppv": 0.963,
+        "false_alarms_per_patient_day": 0.13,
+        "delay_median_s": 175.0
+      },
+      {
+        "threshold": 0.9,
+        "recall": 1.0,
+        "ppv": 0.987,
+        "false_alarms_per_patient_day": 0.04,
+        "delay_median_s": 185.0
+      },
+      {
+        "threshold": 0.95,
+        "recall": 0.993,
+        "ppv": 1.0,
+        "false_alarms_per_patient_day": 0.0,
+        "delay_median_s": 205.0
+      },
+      {
+        "threshold": 0.97,
+        "recall": 0.993,
+        "ppv": 1.0,
+        "false_alarms_per_patient_day": 0.0,
+        "delay_median_s": 205.0
+      },
+      {
+        "threshold": 0.99,
+        "recall": 0.993,
+        "ppv": 1.0,
+        "false_alarms_per_patient_day": 0.0,
+        "delay_median_s": 237.5
+      },
+      {
+        "threshold": 0.995,
+        "recall": 0.98,
+        "ppv": 1.0,
+        "false_alarms_per_patient_day": 0.0,
+        "delay_median_s": 255.0
+      },
+      {
+        "threshold": 0.999,
+        "recall": 0.941,
+        "ppv": 1.0,
+        "false_alarms_per_patient_day": 0.0,
+        "delay_median_s": 327.5
+      }
+    ],
+    "hybrid": [
+      {
+        "veto": 0.0,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.499,
+        "false_alarms_per_patient_day": 14.41,
+        "delay_median_s": 180.0
+      },
+      {
+        "veto": 0.05,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.901,
+        "false_alarms_per_patient_day": 1.55,
+        "delay_median_s": 185.0
+      },
+      {
+        "veto": 0.1,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.926,
+        "false_alarms_per_patient_day": 1.13,
+        "delay_median_s": 185.0
+      },
+      {
+        "veto": 0.2,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.94,
+        "false_alarms_per_patient_day": 0.9,
+        "delay_median_s": 185.0
+      },
+      {
+        "veto": 0.3,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.949,
+        "false_alarms_per_patient_day": 0.76,
+        "delay_median_s": 185.0
+      },
+      {
+        "veto": 0.5,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.953,
+        "false_alarms_per_patient_day": 0.69,
+        "delay_median_s": 185.0
+      },
+      {
+        "veto": 0.7,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.961,
+        "false_alarms_per_patient_day": 0.57,
+        "delay_median_s": 190.0
+      },
+      {
+        "veto": 0.8,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.966,
+        "false_alarms_per_patient_day": 0.5,
+        "delay_median_s": 190.0
+      },
+      {
+        "veto": 0.9,
+        "confident": 0.95,
+        "recall": 1.0,
+        "ppv": 0.968,
+        "false_alarms_per_patient_day": 0.46,
+        "delay_median_s": 190.0
+      },
+      {
+        "veto": 0.95,
+        "confident": 0.95,
+        "recall": 0.993,
+        "ppv": 0.97,
+        "false_alarms_per_patient_day": 0.44,
+        "delay_median_s": 202.5
+      },
+      {
+        "veto": 0.99,
+        "confident": 0.95,
+        "recall": 0.993,
+        "ppv": 0.97,
+        "false_alarms_per_patient_day": 0.44,
+        "delay_median_s": 202.5
+      }
+    ]
+  },
+  "figures": [
+    {
+      "file": "detector_comparison.png",
+      "caption": "Detector comparison on the held-out test ward"
+    },
+    {
+      "file": "detection_delay.png",
+      "caption": "Distribution of detection delay (detected events only)"
+    },
+    {
+      "file": "tradeoff.png",
+      "caption": "Recall vs. false-alarm trade-off; large dots are the deployed operating points"
+    },
+    {
+      "file": "false_alarm_causes.png",
+      "caption": "False alarms broken down by the artefact that caused them"
+    },
+    {
+      "file": "timeline.png",
+      "caption": "One patient's sepsis: vitals, artefacts (grey) and every alert raised"
+    }
+  ]
+}
