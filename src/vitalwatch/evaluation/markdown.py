@@ -22,16 +22,20 @@ def write_markdown(out: dict) -> None:
         "",
         "## Headline comparison",
         "",
-        "| Detector | Recall | Missed | Alerts | PPV | False alarms / patient-day | Median delay | p90 delay |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|",
+        "| Detector | Recall | Missed | PPV | False alarms / patient-day | All alerts / patient-day | Alerts per detected event | Median delay | p90 delay |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for d in out["detectors"]:
         bold = "**" if d["detector"] == out["primary"] else ""
         lines.append(
-            f"| {bold}{d['detector']}{bold} | {100 * d['recall']:.1f}% | {d['missed']} | {d['alarms']} | "
-            f"{100 * (d['ppv'] or 0):.1f}% | {d['false_alarms_per_patient_day']:.2f} | "
+            f"| {bold}{d['detector']}{bold} | {100 * d['recall']:.1f}% | {d['missed']} | "
+            f"{100 * (d['ppv'] or 0):.1f}% | {d['false_alarms_per_patient_day']:.2f} | {d['alarms_per_patient_day']:.1f} | "
+            f"{d.get('true_alarms_per_detected_event') or 0:.1f} | "
             f"{(d['delay_median_s'] or 0) / 60:.1f} min | {(d['delay_p90_s'] or 0) / 60:.1f} min |"
         )
+    lines += ["", "*Recall: share of clinical events with at least one alert. PPV: share of alerts raised during a real "
+                  "event. Alerts per detected event: how many separate alerts a nurse receives for one real event "
+                  "(several categories, or re-alerts after resolution) - a second, softer kind of alarm burden.*"]
     by = {d["detector"]: d for d in out["detectors"]}
     if "threshold" in by and out["primary"] in by:
         b, p = by["threshold"], by[out["primary"]]

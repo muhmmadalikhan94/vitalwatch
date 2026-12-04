@@ -109,8 +109,8 @@ def _explain(ctx: Context) -> list[str]:
 class Detector:
     name = "base"
     raise_after = 2  # consecutive positive evaluations before an alert is raised
-    clear_after = 6  # consecutive negative evaluations before it resolves
-    cooldown = 300.0  # seconds after resolving before the same category can re-alert
+    clear_after = 24  # consecutive negative evaluations (2 min at 5 s) before it resolves
+    cooldown = 600.0  # seconds after resolving before the same category can re-alert
 
     def observe(self, ctx: Context) -> None:
         """Cache what evaluate() needs from patient state. Default: nothing."""
@@ -162,8 +162,8 @@ class WindowRuleDetector(Detector):
 
     name = "rules"
     raise_after = 2
-    clear_after = 6
-    cooldown = 300.0
+    clear_after = 24
+    cooldown = 600.0
 
     def __init__(self, persistence: float = 0.7, min_samples: int = 6) -> None:
         self.persistence = persistence
@@ -212,7 +212,7 @@ class BaselineDetector(Detector):
 
     name = "baseline"
     raise_after = 3
-    clear_after = 6
+    clear_after = 24
     cooldown = 600.0
 
     # signal -> which direction is clinically worrying (+1 up, -1 down, 0 both)
@@ -262,8 +262,8 @@ class ModelDetector(Detector):
 
     name = "ml"
     raise_after = 2
-    clear_after = 6
-    cooldown = 300.0
+    clear_after = 24
+    cooldown = 600.0
 
     def __init__(self, threshold: float = 0.5) -> None:
         self.threshold = threshold
@@ -284,8 +284,8 @@ class IsolationForestDetector(Detector):
 
     name = "iforest"
     raise_after = 2
-    clear_after = 6
-    cooldown = 300.0
+    clear_after = 24
+    cooldown = 600.0
 
     def __init__(self, threshold: float = 0.6) -> None:
         self.threshold = threshold
@@ -313,8 +313,8 @@ class HybridDetector(Detector):
 
     name = "hybrid"
     raise_after = 2
-    clear_after = 6
-    cooldown = 300.0
+    clear_after = 24
+    cooldown = 600.0
 
     def __init__(self, veto: float = 0.2, confident: float = 0.85) -> None:
         self.rules = WindowRuleDetector()

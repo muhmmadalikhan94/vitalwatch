@@ -95,6 +95,7 @@ class DetectorMetrics:
             "ppv": r(self.ppv),
             "false_alarms_per_patient_day": r(self.fa_per_patient_day, 2),
             "alarms_per_patient_day": r(self.alarms_per_patient_day, 2),
+            "true_alarms_per_detected_event": r(self.true_alarms / self.detected if self.detected else float("nan"), 2),
             "delay_median_s": r(self.delay(50), 1),
             "delay_p90_s": r(self.delay(90), 1),
             "delay_mean_s": r(float(np.mean(self.delays)) if self.delays else float("nan"), 1),
