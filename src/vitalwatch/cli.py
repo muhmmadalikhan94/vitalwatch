@@ -182,11 +182,15 @@ def cmd_bench(args, settings: Settings) -> None:
         bus = make_bus(args.bus, settings, "vitalwatch-bench")
     cons = bus.consumer([settings.topic_enriched, settings.topic_alerts], f"vitalwatch-bench-{uuid.uuid4().hex[:6]}")
     reading_ms, proc_ms, alert_ms, alert_emit_ms = [], [], [], []
-    logging.info("measuring for %ds ...", args.seconds)
-    t_end = time.monotonic() + args.seconds
+    logging.info("warming up for %ds, then measuring for %ds ...", args.warmup, args.seconds)
+    t_measure = time.monotonic() + args.warmup  # ignore start-up (model loading, consumer joins)
+    t_end = t_measure + args.seconds
     t_first = None
     while time.monotonic() < t_end:
-        for m in cons.poll(2000, 0.5):
+        msgs = cons.poll(2000, 0.5)
+        if time.monotonic() < t_measure:
+            continue
+        for m in msgs:
             now = time.time()
             v = m.value or {}
             if m.topic == settings.topic_enriched and v.get("ingest_ts"):
@@ -303,7 +307,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("bench", help="measure live end-to-end latency")
     s.add_argument("--bus", default="kafka", choices=["kafka", "memory"])
-    s.add_argument("--seconds", type=int, default=60)
+    s.add_argument("--seconds", type=int, default=180)
+    s.add_argument("--warmup", type=int, default=15, help="seconds ignored at the start")
     s.add_argument("--patients", type=int, default=48, help="(memory bus only)")
     s.add_argument("--speed", type=float, default=10.0, help="(memory bus only)")
     s.set_defaults(fn=cmd_bench)
