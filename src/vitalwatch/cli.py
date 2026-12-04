@@ -157,6 +157,12 @@ def cmd_evaluate(args, settings: Settings) -> None:
     )
 
 
+def cmd_figures(args, settings: Settings) -> None:
+    from .evaluation.figures import main as render_figures
+
+    render_figures()
+
+
 def cmd_bench(args, settings: Settings) -> None:
     """Measure live end-to-end latency on the running pipeline."""
     import numpy as np
@@ -291,6 +297,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--model-dir", default=None)
     s.add_argument("--no-figures", action="store_true")
     s.set_defaults(fn=cmd_evaluate)
+
+    s = sub.add_parser("figures", help="re-render evaluation figures from reports/figure_data.json")
+    s.set_defaults(fn=cmd_figures)
 
     s = sub.add_parser("bench", help="measure live end-to-end latency")
     s.add_argument("--bus", default="kafka", choices=["kafka", "memory"])
