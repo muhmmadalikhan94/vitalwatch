@@ -1,11 +1,13 @@
 // VitalWatch central station. Vanilla JS, no build step.
 
+import { Globe } from "./globe.js?v=4";
+
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const SEV_RANK = { high: 3, medium: 2, low: 1 };
-const INK = "#222224", LAV = "#b9aff4", VIOLET = "#8f7fe8", LIME = "#d8f15c", CORAL = "#d63a2a";
+const INK = "#2f2b6b", VIOLET = "#6f5fe8", LILAC = "#c5bffa", AMBER = "#ef9a2d", ROSE = "#d92d5c";
 
 // mirrors processing/detectors.py LIMITS (alarm, severe); only used to colour numbers
 const LIMITS = {
@@ -16,11 +18,7 @@ const LIMITS = {
   temp: { hi: [38.4, 39.2], lo: [35.0, 34.0] },
 };
 const NORMAL = { hr: [51, 90], spo2: [96, 100], rr: [12, 20], temp: [36.1, 38.0] };
-const TITLES = {
-  ward: ["Ward overview", ""],
-  eval: ["Evaluation", "How every detector did on a ward it had never seen"],
-  audit: ["Audit trail", "Every acknowledgement: who, when and why"],
-};
+const VIEWS = ["ward", "beds", "eval", "audit"];
 
 const state = {
   view: "ward",
@@ -36,6 +34,8 @@ const state = {
   onlyAlerting: false,
   feedMode: "active",
   burdenStep: 1,
+  trend: [],
+  trendAt: null,
   drawerPid: null,
   drawerMin: 60,
   drawerFrom: null,
@@ -53,7 +53,7 @@ const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1).replaceAll("_", " ") : "
 const conditionName = (c) => (c === "copd" ? "COPD" : cap(c || ""));
 const bedNo = (bed) => String(bed || "?").replace(/^\D+/, "") || bed;
 const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
-const riskGroup = (band) => (band === "high" ? "high" : band === "medium" || band === "low-medium" ? "watch" : "low");
+const count = (v) => (v == null ? "–" : Number(v).toLocaleString("en-GB"));
 
 function flag(sig, v, scale2) {
   const L = LIMITS[sig];
@@ -76,17 +76,21 @@ function ago(ts) {
 }
 const agoTag = (ts) => `<time data-ago="${ts}">${ago(ts)}</time>`;
 
-function refreshTimes() {
-  for (const el of $$("[data-ago]")) {
-    const t = ago(Number(el.dataset.ago));
+// An alert keeps the NEWS2 it was raised with, but next to an open alert staff need the score of right now.
+const newsNow = (pid) => `NEWS2 ${state.patients.get(pid)?.latest?.news2 ?? "–"}`;
+const newsTag = (pid) => `<data data-news="${esc(pid)}">${newsNow(pid)}</data>`;
+
+function refreshTags() {
+  for (const el of $$("[data-ago], [data-news]")) {
+    const t = el.dataset.news ? newsNow(el.dataset.news) : ago(Number(el.dataset.ago));
     if (el.textContent !== t) el.textContent = t;
   }
 }
 
 // Only touch the DOM when the markup really changed, so clicks, focus and hover survive the 1 s tick.
-// Relative times are left out of the comparison, refreshTimes() updates them in place.
+// Relative times and current scores are left out of the comparison, refreshTags() updates them in place.
 function setHtml(el, html) {
-  const key = html.replace(/(<time[^>]*>)[^<]*/g, "$1");
+  const key = html.replace(/(<(?:time|data)[^>]*>)[^<]*/g, "$1");
   if (el._key === key) return;
   el._key = key;
   el.innerHTML = html;
@@ -236,7 +240,7 @@ function drawSpark(canvas, trend) {
       if (!s.length) return;
       const x = x0 + ((i + 0.5) * (w - x0)) / n, a = y(Math.max(...s)), b = y(Math.min(...s));
       ctx.beginPath();
-      ctx.strokeStyle = i === n - 1 ? INK : LAV;
+      ctx.strokeStyle = i === n - 1 ? VIOLET : LILAC;
       ctx.moveTo(x, a);
       ctx.lineTo(x, Math.max(b, a + 0.1));
       ctx.stroke();
@@ -300,136 +304,188 @@ function arrangeGrid() {
 
 // ---------------------------------------------------------------- overview
 
-const RISK = [["low", "Low", "NEWS2 0 to 4", LAV], ["high", "High", "7 or more", INK], ["watch", "Watch", "5 to 6, or a single 3", LIME]];
+const BANDS = [["low", "Low", "0 to 4"], ["low-medium", "Low-medium", "a single 3"], ["medium", "Medium", "5 to 6"], ["high", "High", "7 or more"]];
+const bySeverity = (a, b) => !!a.acknowledged - !!b.acknowledged || (SEV_RANK[b.severity_name] || 0) - (SEV_RANK[a.severity_name] || 0) || b.raised_ts - a.raised_ts;
+const activeEpisodes = () => [...state.episodes.values()].filter((e) => e.status === "active").sort(bySeverity);
 
-function renderRisk(latest) {
-  const n = { low: 0, watch: 0, high: 0 };
-  for (const l of latest) n[riskGroup(l.news2_band)] += 1;
-  const total = Math.max(1, latest.length);
-
-  // bubble area follows the patient count, with a floor so a zero can still be read
-  let k = 92, r;
-  do {
-    r = Object.fromEntries(Object.entries(n).map(([g, c]) => [g, Math.max(39, k * Math.sqrt(c / total))]));
-    k -= 2;
-  } while (r.low + r.high > 116 && k > 30);
-  const lap = 9;
-  const a = { x: r.low, y: r.low, r: r.low };
-  const b = { x: a.x + r.low + r.high - lap, y: a.y + Math.min(10, r.low * 0.12), r: r.high };
-  // the third bubble touches both: lower intersection of two circles around a and b
-  const d1 = r.low + r.watch - lap, d2 = r.high + r.watch - lap, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
-  const t = (d1 * d1 - d2 * d2 + d * d) / (2 * d), hgt = Math.sqrt(Math.max(0, d1 * d1 - t * t));
-  const c = { x: a.x + (t * dx - hgt * dy) / d, y: a.y + (t * dy + hgt * dx) / d, r: r.watch };
-  const all = [a, b, c], pad = 3;
-  const x0 = Math.min(...all.map((o) => o.x - o.r)) - pad, x1 = Math.max(...all.map((o) => o.x + o.r)) + pad;
-  const y0 = Math.min(...all.map((o) => o.y - o.r)) - pad, y1 = Math.max(...all.map((o) => o.y + o.r)) + pad;
-  const svg = RISK.map(([g, label, , color], i) => {
-    const o = all[i], fill = g === "high" && n.high ? CORAL : color, text = g === "high" ? "#fff" : INK;
-    const size = Math.max(23, Math.min(42, o.r * 0.58));
-    return `<circle cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" r="${o.r.toFixed(1)}" fill="${fill}" stroke="#fff" stroke-width="2.5"/>
-      <text x="${o.x.toFixed(1)}" y="${(o.y + size * 0.2).toFixed(1)}" text-anchor="middle" font-size="${size.toFixed(1)}" fill="${text}">${n[g]}</text>
-      <text class="lbl" x="${o.x.toFixed(1)}" y="${(o.y + size * 0.2 + 14).toFixed(1)}" text-anchor="middle" fill="${text}">${label}</text>`;
-  }).join("");
-  setHtml($("#bubbles"), `<svg viewBox="${x0.toFixed(1)} ${y0.toFixed(1)} ${(x1 - x0).toFixed(1)} ${(y1 - y0).toFixed(1)}" role="img" aria-label="${n.low} low risk, ${n.watch} to watch, ${n.high} high risk">${svg}</svg>`);
-  setHtml($("#bands"), ["low", "watch", "high"].map((g) => {
-    const [, label, range] = RISK.find((x) => x[0] === g), pct = Math.round((100 * n[g]) / total);
-    return `<div class="band ${g}"><b>${pct}<small>%</small></b><label>${label} <span>${range}</span></label><div class="bar"><i style="width:${pct}%${n[g] ? "" : ";display:none"}"></i></div></div>`;
-  }).join(""));
+const globe = new Globe($("#globe"));
+function renderGlobe() {
+  const pids = byBed();
+  globe.arrange(pids.map((pid) => ({ pid, no: bedNo(bedOf(pid)) })), innerWidth > 1180 ? $$("#floats .card") : []);
+  for (const pid of pids) {
+    const p = state.patients.get(pid), score = p.latest?.news2, ep = topEpisode(pid), severity = ep?.severity_name || "";
+    globe.update(pid, {
+      score, severity, acknowledged: !!ep?.acknowledged,
+      label: `Bed ${bedNo(bedOf(pid))}, NEWS2 ${score ?? "unknown"}${ep ? `, ${severity} alert: ${cap(ep.category)}` : ", no alert"}`,
+    });
+  }
 }
 
-const DOT_ROWS = 10;
-function renderDots() {
-  const pids = byBed(), step = 14, h = DOT_ROWS * step;
-  const every = pids.length > 12 ? 4 : 1;
-  const cols = pids.map((pid, i) => {
-    const L = state.patients.get(pid).latest || {}, score = L.news2 ?? 0, g = riskGroup(L.news2_band);
-    const fill = g === "high" ? CORAL : g === "watch" ? LIME : LAV, edge = g === "watch" ? ` stroke="${INK}" stroke-width="1"` : "";
-    let dots = score ? "" : `<circle cx="${i * step + 7}" cy="${h - 7}" r="5.2" fill="#e9e9eb"/>`;
-    for (let j = 0; j < Math.min(score, DOT_ROWS); j++) dots += `<circle cx="${i * step + 7}" cy="${h - 7 - j * step}" r="${g === "watch" ? 4.8 : 5.3}" fill="${fill}"${edge}/>`;
-    const bed = bedNo(bedOf(pid));
-    const name = i === 0 || (i + 1) % every === 0 ? `<text x="${i * step + 7}" y="${h + 12}" text-anchor="middle">${esc(Number(bed) || bed)}</text>` : "";
-    return `<g class="col" tabindex="0" role="button" data-pid="${esc(pid)}" aria-label="Bed ${esc(bed)}, NEWS2 ${score}"><rect class="hit" x="${i * step}" y="0" width="${step}" height="${h}" rx="7" fill="transparent"/>${dots}${name}</g>`;
-  }).join("");
-  setHtml($("#dots"), `<svg viewBox="0 0 ${Math.max(1, pids.length) * step} ${h + 16}" role="group" aria-label="NEWS2 score of every bed, one dot per point">${cols}</svg>`);
+function globeTip(e) {
+  const g = e.target.closest?.(".bed");
+  if (!g) { hideTip(); return; }
+  const p = state.patients.get(g.dataset.pid) || {}, L = p.latest || {}, ep = topEpisode(g.dataset.pid), r = $(".mark", g).getBoundingClientRect();
+  showTip(r.left + r.width / 2, r.top, `Bed ${bedNo(p.meta?.bed)}, NEWS2 ${L.news2 ?? "–"}`, [
+    conditionName(p.meta?.condition),
+    `Heart rate ${fmt(L.hr)}, SpO₂ ${fmt(L.spo2)}%`,
+    ep ? `${cap(ep.severity_name)} alert: ${cap(ep.category)}` : "No active alert",
+  ]);
 }
 
+function renderBands(latest) {
+  const total = Math.max(1, latest.length), n = Object.fromEntries(BANDS.map(([k]) => [k, 0]));
+  for (const l of latest) n[l.news2_band in n ? l.news2_band : "low"] += 1;
+  setHtml($("#band-bar"), BANDS.filter(([k]) => n[k]).map(([k]) => `<i class="${k}" style="flex:${n[k]} 1 0"></i>`).join(""));
+  setHtml($("#bands"), BANDS.map(([k, label, range]) => `<div class="band ${k}"><i></i><span>${label}<small>${range}</small></span><span>${n[k]}</span><b>${Math.round((100 * n[k]) / total)}%</b></div>`).join(""));
+}
+
+function renderUrgent() {
+  const seen = new Set(), top = activeEpisodes().filter((e) => !seen.has(e.patient_id) && seen.add(e.patient_id)).slice(0, 3);
+  setHtml($("#urgent"), top.map((e) => `<button class="u ${esc(e.severity_name || "low")}" data-pid="${esc(e.patient_id)}" aria-label="Open bed ${esc(bedNo(e.bed))}">
+      <i>${esc(bedNo(e.bed))}</i><span><b>${esc(cap(e.category))}</b><small>${newsTag(e.patient_id)}, ${agoTag(e.raised_ts)}</small></span></button>`).join("")
+    || '<p class="calm"><b>No active alerts</b>New ones appear here as soon as they are raised.</p>');
+}
+
+// Bedside-limit alarms above the line, VitalWatch alerts below it, both on the same scale.
+const BURDEN_SLOTS = 18;
 function renderBurden() {
-  const s = state.stats, base = s.burden_bucket_s || 600, size = base * state.burdenStep, SLOTS = 7;
-  const sums = new Map();
+  const s = state.stats, base = s.burden_bucket_s || 120, size = base * state.burdenStep, sums = new Map();
   for (const [ts, naive, raised] of s.burden || []) {
     const k = Math.floor(ts / size) * size, v = sums.get(k) || [0, 0];
     sums.set(k, [v[0] + naive, v[1] + raised]);
   }
-  $("#b-raised").textContent = s.alerts_raised ?? "–";
-  $("#b-naive").textContent = s.naive_alarms ?? "–";
-  const box = $("#burden");
-  if (!box.clientWidth) return;
-  const W = Math.max(280, Math.round(box.clientWidth)), H = 162, plot = 130, slot = W / SLOTS;
-  const last = s.sim_now ? Math.floor(s.sim_now / size) * size : 0;
-  const keys = Array.from({ length: SLOTS }, (_, i) => last - (SLOTS - 1 - i) * size);
-  const max = Math.max(4, ...keys.map((k) => Math.max(...(sums.get(k) || [0]))));
-  const bw = Math.min(20, slot * 0.24);
-  const y = (v) => (v / max) * (plot - 24);
+  $("#b-raised").textContent = count(s.alerts_raised);
+  $("#b-naive").textContent = count(s.naive_alarms);
+  $("#avoid-pct").textContent = s.suppressed_pct == null ? "–" : `${Math.max(0, Math.round(s.suppressed_pct))}%`;
+  const box = $("#burden"), W = Math.round(box.clientWidth);
+  if (!W || !s.sim_now) return;
+  const plot = Math.round(Math.max(52, Math.min(92, innerHeight * 0.095))), H = plot + 15, slot = W / BURDEN_SLOTS, bw = Math.min(7, slot * 0.5);
+  const last = Math.floor(s.sim_now / size) * size;
+  const keys = Array.from({ length: BURDEN_SLOTS }, (_, i) => last - (BURDEN_SLOTS - 1 - i) * size);
+  const most = (j) => Math.max(0, ...keys.map((k) => sums.get(k)?.[j] || 0));
+  const up = Math.max(4, most(0)), down = Math.max(most(1), up * 0.2), unit = (plot - 4) / (up + down), zero = up * unit;
   const svg = keys.map((k, i) => {
-    const v = sums.get(k), cx = (i + 0.5) * slot, name = clock(k, false);
-    if (!v) return "";
-    const bar = (val, side, cls) => {
-      const hh = val ? Math.max(6, y(val)) : 4, x = side < 0 ? cx - bw - 2 : cx + 2;
-      return `<rect class="${val ? cls : "zero"}" x="${x.toFixed(1)}" y="${(plot - hh).toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" rx="${Math.min(bw / 2, hh / 2).toFixed(1)}"/>
-        <text class="val" x="${(x + bw / 2).toFixed(1)}" y="${(plot - hh - 7).toFixed(1)}" text-anchor="middle">${val}</text>`;
-    };
-    return `<g class="slot${i === SLOTS - 1 ? " on" : ""}" tabindex="0" role="img" aria-label="From ${name}: ${plural(v[1], "VitalWatch alert")}, ${plural(v[0], "bedside alarm")}">
-      <rect x="${(i * slot).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H}" fill="transparent"/>${bar(v[1], -1, "b-lime")}${bar(v[0], 1, "b-lav")}
-      <text class="name" x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle">${name}</text></g>`;
+    const v = sums.get(k), x = ((i + 0.5) * slot - bw / 2).toFixed(1);
+    const bar = (cls, y, h) => `<rect class="${cls}" x="${x}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="${Math.min(bw / 2, h / 2).toFixed(1)}"/>`;
+    if (!v) return bar("idle", zero - 2, 6);
+    const a = v[0] ? Math.max(3, v[0] * unit) : 0, b = v[1] ? Math.max(3, v[1] * unit) : 0;
+    return `<g data-ts="${k}" data-naive="${v[0]}" data-raised="${v[1]}"><rect class="area" x="${(i * slot).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${plot}" rx="4"/>${a || b ? "" : bar("idle", zero - 2, 6)}${a ? bar("up", zero - a, a) : ""}${b ? bar("down", zero + 2, b) : ""}</g>`;
   }).join("");
-  setHtml(box, `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Alarms per period">${svg}</svg>`);
+  setHtml(box, `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Alarms per period since ${clock(keys[0], false)}: ${count(s.naive_alarms)} from bedside limits and ${count(s.alerts_raised)} from VitalWatch in total">${svg}
+    <text x="0" y="${H - 1}">${clock(keys[0], false)}</text><text x="${W}" y="${H - 1}" text-anchor="end">${clock(s.sim_now, false)}</text></svg>`);
 }
 
-function badge(el, n) {
-  el.textContent = n || "";
-  el.classList.toggle("hidden", !n);
+function burdenTip(e) {
+  const g = e.target.closest?.("#burden g");
+  if (!g) { hideTip(); return; }
+  const r = g.getBoundingClientRect(), d = g.dataset;
+  showTip(r.left + r.width / 2, r.top, `From ${clock(Number(d.ts), false)}`, [plural(d.naive, "bedside alarm"), plural(d.raised, "VitalWatch alert")]);
+}
+
+// Ward NEWS2 over the last 15 minutes in half-minute steps, worked out from the readings behind the bed cards.
+function wardTrend() {
+  const kt = idx("ts"), kn = idx("news2"), step = 30, n = 30, now = state.stats.sim_now;
+  if (kn < 0 || !now) return [];
+  const start = (Math.floor(now / step) + 1 - n) * step, bins = Array.from({ length: n }, () => new Map());
+  for (const [pid, p] of state.patients) {
+    for (const row of p.trend) {
+      const i = Math.floor((row[kt] - start) / step);
+      if (row[kn] != null && i >= 0 && i < n) bins[i].set(pid, row[kn]);
+    }
+  }
+  return bins.map((m, i) => {
+    if (m.size < state.patients.size / 2) return null;
+    const top = [...m].reduce((a, b) => (b[1] > a[1] ? b : a));
+    return { i, ts: start + i * step, avg: [...m.values()].reduce((a, b) => a + b, 0) / m.size, max: top[1], bed: bedNo(bedOf(top[0])) };
+  }).filter(Boolean);
+}
+
+// smooth line that goes through every point and never overshoots between two of them
+function smoothPath(pts) {
+  const n = pts.length, dx = [], m = [], t = [];
+  for (let i = 0; i < n - 1; i++) { dx[i] = pts[i + 1][0] - pts[i][0]; m[i] = (pts[i + 1][1] - pts[i][1]) / dx[i]; }
+  for (let i = 0; i < n; i++) t[i] = i === 0 ? m[0] : i === n - 1 ? m[n - 2] : m[i - 1] * m[i] <= 0 ? 0 : (2 * m[i - 1] * m[i]) / (m[i - 1] + m[i]);
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    d += `C${[pts[i][0] + h, pts[i][1] + t[i] * h, pts[i + 1][0] - h, pts[i + 1][1] - t[i + 1] * h, pts[i + 1][0], pts[i + 1][1]].map((v) => v.toFixed(1)).join(",")}`;
+  }
+  return d;
+}
+
+const TREND = { H: 62, top: 4, bottom: 5, n: 30 };
+function renderTrend() {
+  const data = wardTrend(), last = data[data.length - 1], box = $("#trend"), W = Math.round(box.clientWidth);
+  state.trend = data;
+  $("#m-news").textContent = last ? last.avg.toFixed(1) : "–";
+  $("#m-max").textContent = last ? `Highest bed, ${last.max}` : "Highest bed";
+  if (!W) return;
+  if (data.length < 2) { setHtml(box, '<p class="muted">Collecting the first minutes.</p>'); return; }
+  const top = Math.max(7, ...data.map((d) => d.max));
+  const x = (d) => 2 + (d.i / (TREND.n - 1)) * (W - 4), y = (v) => TREND.top + (1 - v / top) * (TREND.H - TREND.top - TREND.bottom);
+  const line = (k, color) => `<path d="${smoothPath(data.map((d) => [x(d), y(d[k])]))}" stroke="${color}" stroke-width="2"/>`;
+  const at = state.trendAt == null ? null : data.reduce((a, b) => (Math.abs(b.i - state.trendAt) < Math.abs(a.i - state.trendAt) ? b : a));
+  const cross = at ? `<line class="cross" x1="${x(at)}" x2="${x(at)}" y1="0" y2="${TREND.H}"/><circle cx="${x(at)}" cy="${y(at.max)}" r="4" fill="${AMBER}" stroke="#fff" stroke-width="2"/><circle cx="${x(at)}" cy="${y(at.avg)}" r="4" fill="${VIOLET}" stroke="#fff" stroke-width="2"/>` : "";
+  setHtml(box, `<svg viewBox="0 0 ${W} ${TREND.H}" role="img" aria-label="NEWS2 over the last 15 minutes: ward average now ${last.avg.toFixed(1)}, highest bed ${last.max}"><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#e3e2f2"/>${line("max", AMBER)}${line("avg", VIOLET)}${cross}</svg>`);
+  if (at) {
+    const r = box.getBoundingClientRect();
+    showTip(r.left + x(at), r.top, `Average ${at.avg.toFixed(1)}`, [`Highest ${at.max}, bed ${at.bed}`, clock(at.ts, false)]);
+  }
+}
+
+function trendHover(e) {
+  const r = $("#trend").getBoundingClientRect();
+  state.trendAt = e.type === "pointerleave" || !state.trend?.length ? null : ((e.clientX - r.left) / r.width) * (TREND.n - 1);
+  if (state.trendAt == null) hideTip();
+  renderTrend();
+}
+
+function renderSeen() {
+  const s = state.stats, active = s.active_alerts || 0, seen = active - (s.unacknowledged || 0), share = active ? seen / active : 0, len = 2 * Math.PI * 33;
+  $("#k-seen").textContent = active ? `${seen} of ${active}` : "All clear";
+  $("#k-seen-sub").textContent = active ? "active alerts acknowledged" : "no alert is waiting";
+  setHtml($("#seen-ring"), `<svg viewBox="0 0 74 74" aria-hidden="true"><circle cx="37" cy="37" r="33"/>${share ? `<circle class="on" cx="37" cy="37" r="33" transform="rotate(-90 37 37)" stroke-dasharray="${(len * share).toFixed(1)} ${len.toFixed(1)}"/>` : ""}
+    <text x="37" y="43.5" text-anchor="middle">${active ? `${Math.round(100 * share)}<tspan font-size="11" dy="-5">%</tspan>` : "–"}</text></svg>`);
 }
 
 function renderOverview() {
-  const s = state.stats;
-  const latest = [...state.patients.values()].map((p) => p.latest).filter(Boolean);
-  const attention = new Set([...state.episodes.values()].filter((e) => e.status === "active").map((e) => e.patient_id)).size;
-  TITLES.ward[1] = !latest.length ? "Waiting for the first readings" : attention
-    ? `${plural(attention, "patient")} ${attention === 1 ? "needs" : "need"} attention`
-    : "All patients are stable";
-  if (state.view === "ward") $("#subtitle").textContent = TITLES.ward[1];
-  const ward = latest[0]?.ward || "W1";
+  const s = state.stats, latest = [...state.patients.values()].map((p) => p.latest).filter(Boolean);
+  const attention = new Set(activeEpisodes().map((e) => e.patient_id)).size, ward = latest[0]?.ward || "W1";
+  $("#beds-sub").textContent = !latest.length ? "Waiting for the first readings" : attention
+    ? `${plural(attention, "patient")} of ${s.patients} ${attention === 1 ? "needs" : "need"} attention`
+    : `All ${s.patients} patients are stable`;
   $("#ward-code").textContent = ward;
+  const badge = $("#bell-badge");
+  badge.textContent = s.unacknowledged || "";
+  badge.classList.toggle("hidden", !s.unacknowledged);
+  $("#bell").setAttribute("aria-label", `Show active alerts, ${s.unacknowledged || 0} not acknowledged`);
+  if (state.view !== "ward") return;
+
   $("#ward-name").textContent = `Ward ${ward}`;
-  $("#ward-sub").textContent = `Central station, ${fmt(s.readings_per_s)} readings per second`;
   $("#clock").textContent = clock(s.sim_now);
   $("#today").textContent = s.sim_now ? new Date(s.sim_now * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
+  $("#k-readings").textContent = count(s.readings);
+  $("#k-rate").textContent = s.readings_per_s ? `${fmt(s.readings_per_s)} per second` : "";
+  const speed = (id, p50, p95) => {
+    setHtml($(`#k-${id}`), p50 == null ? "–" : `${fmt(p50)}<u>ms</u>`);
+    $(`#k-${id}2`).textContent = p95 == null ? "Nothing measured yet" : `95% arrive within ${fmt(p95)} ms`;
+  };
+  speed("lat", s.latency_alert_p50_ms, s.latency_alert_p95_ms);
+  speed("rlat", s.latency_reading_p50_ms, s.latency_reading_p95_ms);
 
-  $("#k-patients").textContent = s.patients ?? "–";
   $("#k-active").textContent = s.active_alerts ?? "–";
-  const chip = $("#k-unack");
-  chip.textContent = `${s.unacknowledged} new`;
-  chip.classList.toggle("hidden", !s.unacknowledged);
+  $("#k-beds").textContent = attention ? `In ${attention} of ${s.patients} beds` : "Every bed is clear";
+  $("#k-unack").textContent = `${s.unacknowledged} new`;
+  $("#k-unack").classList.toggle("hidden", !s.unacknowledged);
   const sev = s.active_by_severity || {};
-  setHtml($("#k-sev"), ["high", "medium", "low"].filter((k) => sev[k]).map((k) => `<span>${sev[k]} ${k}</span>`).join("") || "<span>None right now</span>");
-  badge($("#nav-badge"), s.unacknowledged);
-  badge($("#bell-badge"), s.unacknowledged);
-  $("#bell").setAttribute("aria-label", `Show active alerts, ${s.unacknowledged || 0} not acknowledged`);
+  setHtml($("#k-sev"), ["high", "medium", "low"].map((k) => `<div class="sev ${k}"><span>${cap(k)}</span><b>${sev[k] || 0}</b><div class="bar"><i style="width:${Math.round((100 * (sev[k] || 0)) / Math.max(1, s.active_alerts))}%"></i></div></div>`).join(""));
 
-  const p50 = s.latency_alert_p50_ms ?? s.latency_reading_p50_ms, p95 = s.latency_alert_p95_ms ?? s.latency_reading_p95_ms;
-  $("#k-lat").textContent = fmt(p50);
-  setHtml($("#k-lat2"), p95 == null ? "" : `<span>95% within</span><span>${fmt(p95)} ms</span>`);
-  const news = latest.map((l) => l.news2).filter((v) => v != null).sort((a, b) => a - b);
-  $("#m-news").textContent = news.length ? news[Math.floor(news.length / 2)] : "–";
-
-  if (s.suppressed_pct != null) {
-    $("#avoid-pct").textContent = `${Math.max(0, Math.round(s.suppressed_pct))}%`;
-    $("#avoid-text").textContent = `${s.alerts_raised} raised here, ${s.naive_alarms} by bedside monitor limits.`;
-  }
-  if (state.view !== "ward") return;
-  renderRisk(latest);
-  renderDots();
+  renderBands(latest);
+  renderUrgent();
   renderBurden();
+  renderTrend();
+  renderSeen();
+  renderGlobe(); // last: it makes room for the cards that float over it
 }
 
 // ------------------------------------------------------------------ alerts
@@ -448,10 +504,10 @@ function alertCard(e, transition = false) {
   const reasons = (e.reasons || []).slice(0, 3).map((r) => `<li>${esc(cap(r))}</li>`).join("");
   let foot = "";
   if (e.acknowledged) foot = `<span>Seen by ${esc(e.acknowledged.by)}</span>`;
-  else if (!transition && !resolved) foot = `<button class="pill dark" data-ack="${esc(e.episode_id)}">Acknowledge</button>`;
+  else if (!transition && !resolved) foot = `<button class="pill main" data-ack="${esc(e.episode_id)}">Acknowledge</button>`;
   return `<article class="alert" data-pid="${esc(e.patient_id)}">
     <div class="a-top"><b>${esc(cap(e.category))}</b>${chip}</div>
-    <div class="a-meta"><span>Bed ${esc(bedNo(e.bed))}${e.news2 != null ? `, NEWS2 ${e.news2}` : ""}</span>${agoTag(transition ? e.ts : e.raised_ts ?? e.ts)}</div>
+    <div class="a-meta"><span>Bed ${esc(bedNo(e.bed))}${!transition && !resolved ? `, ${newsTag(e.patient_id)}` : e.news2 != null ? `, NEWS2 ${e.news2}` : ""}</span>${agoTag(transition ? e.ts : e.raised_ts ?? e.ts)}</div>
     ${reasons ? `<ul>${reasons}</ul>` : ""}${foot ? `<div class="a-foot">${foot}</div>` : ""}
   </article>`;
 }
@@ -459,9 +515,7 @@ function alertCard(e, transition = false) {
 function renderFeed() {
   let html;
   if (state.feedMode === "active") {
-    const eps = [...state.episodes.values()].filter((e) => e.status === "active");
-    eps.sort((a, b) => !!a.acknowledged - !!b.acknowledged || (SEV_RANK[b.severity_name] || 0) - (SEV_RANK[a.severity_name] || 0) || b.raised_ts - a.raised_ts);
-    html = eps.map((e) => alertCard(e)).join("") || '<div class="none"><b>No active alerts</b>New alerts appear here as soon as they are raised.</div>';
+    html = activeEpisodes().map((e) => alertCard(e)).join("") || '<div class="none"><b>No active alerts</b>New alerts appear here as soon as they are raised.</div>';
   } else {
     html = state.feed.slice(0, 120).map((a) => alertCard({ ...a, acknowledged: state.episodes.get(a.episode_id)?.acknowledged }, true)).join("")
       || '<div class="none"><b>Nothing logged yet</b>Every alert that is raised, escalated or resolved is listed here.</div>';
@@ -473,19 +527,19 @@ function renderFeed() {
 
 let retry = 1000;
 function connect() {
-  const conn = $("#conn"), ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-  const set = (cls, text) => { conn.className = `conn ${cls}`; $("span", conn).textContent = text; conn.title = text; };
-  ws.onopen = () => { set("live", "Live"); retry = 1000; };
-  ws.onclose = () => { set("down", "Connection lost, retrying"); setTimeout(connect, retry); retry = Math.min(retry * 2, 10000); };
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  const live = (on) => document.body.classList.toggle("live", on);
+  ws.onopen = () => { live(true); $("#conn").textContent = "Connected"; retry = 1000; };
+  ws.onclose = () => { live(false); $("#conn").textContent = "Connection lost, retrying. These values are not live."; setTimeout(connect, retry); retry = Math.min(retry * 2, 10000); };
   ws.onmessage = (ev) => handle(JSON.parse(ev.data));
 }
 
 function renderAll() {
-  if (state.view === "ward") for (const pid of state.patients.keys()) updateTile(pid);
+  if (state.view === "beds") for (const pid of state.patients.keys()) updateTile(pid);
   arrangeGrid();
   renderFeed();
   renderOverview();
-  refreshTimes();
+  refreshTags();
 }
 
 function handle(msg) {
@@ -523,7 +577,7 @@ function handle(msg) {
     indexEpisodes();
     updateTile(a.patient_id);
     renderFeed();
-    if (a.status === "raised" && a.severity_name === "high") toast(`Bed ${bedNo(a.bed)}: ${cap(a.category)}`, cap((a.reasons || [])[0] || ""), CORAL);
+    if (a.status === "raised" && a.severity_name === "high") toast(`Bed ${bedNo(a.bed)}: ${cap(a.category)}`, cap((a.reasons || [])[0] || ""), ROSE);
     if (state.drawerPid === a.patient_id) loadDrawer();
   } else if (msg.type === "ack") {
     state.episodes.set(msg.episode.episode_id, msg.episode);
@@ -533,10 +587,10 @@ function handle(msg) {
   }
 }
 
-function toast(title, body, color = LIME) {
+function toast(title, body, color = VIOLET) {
   const el = document.createElement("div");
   el.className = "toast";
-  el.style.setProperty("--tc", color === CORAL ? "#ff7a6b" : color);
+  el.style.setProperty("--tc", color);
   const b = document.createElement("b"), s = document.createElement("small");
   b.textContent = title;
   s.textContent = body;
@@ -572,7 +626,7 @@ async function submitAck(ev) {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ by, note: f.note.value.trim() }),
     });
   } catch { r = { ok: false, status: 0 }; }
-  if (!r.ok) { toast("The alert was not acknowledged", r.status ? `The server answered with ${r.status}. Try again.` : "No connection. Try again.", CORAL); return; }
+  if (!r.ok) { toast("The alert was not acknowledged", r.status ? `The server answered with ${r.status}. Try again.` : "No connection. Try again.", ROSE); return; }
   closeAck();
   const ep = await r.json();
   state.episodes.set(ep.episode_id, { ...state.episodes.get(ep.episode_id), ...ep });
@@ -640,9 +694,9 @@ async function loadDrawer() {
     spans.set(a.episode_id, s);
   }
   const spanList = worstSpans([...spans.values()].map((s) => ({ ...s, end: s.end ?? data.now })));
-  const key = [["#e4e4f6", "Normal range"]];
-  if (spanList.some((s) => s.sev === "high")) key.push(["#f7d8d5", "High alert active"]);
-  if (spanList.some((s) => s.sev !== "high")) key.push(["#eef9bd", "Medium alert active"]);
+  const key = [["#e2dffb", "Normal range"]];
+  if (spanList.some((s) => s.sev === "high")) key.push(["#fae2e8", "High alert active"]);
+  if (spanList.some((s) => s.sev !== "high")) key.push(["#fcebd5", "Medium alert active"]);
   setHtml($("#d-key"), key.map(([c, label]) => `<span><i style="background:${c}"></i>${label}</span>`).join(""));
   const box = $("#d-charts"), single = getComputedStyle(box).gridTemplateColumns.split(" ").length === 1;
   const full = box.clientWidth - 28, half = single ? full : (box.clientWidth - 10) / 2 - 28;
@@ -674,7 +728,7 @@ function worstSpans(spans) {
 }
 
 const PLOT = { H: 128, l: 34, r: 4, t: 8, b: 20 };
-const LINE = [INK, VIOLET];
+const LINE = [VIOLET, AMBER];
 
 function chart(c, i, spans) {
   const { H, l, r, t, b } = PLOT, W = Math.max(200, Math.round(c.W)), d = c.digits || 0;
@@ -691,10 +745,10 @@ function chart(c, i, spans) {
   c.ys = (v) => t + (1 - (v - lo) / (hi - lo)) * (H - t - b);
   c.width = W;
   let svg = "";
-  if (c.normal) svg += `<rect x="${l}" y="${c.ys(c.normal[1]).toFixed(1)}" width="${W - l - r}" height="${(c.ys(c.normal[0]) - c.ys(c.normal[1])).toFixed(1)}" rx="5" fill="#efeffa"><title>Normal range ${c.normal[0]} to ${c.normal[1]}</title></rect>`;
+  if (c.normal) svg += `<rect x="${l}" y="${c.ys(c.normal[1]).toFixed(1)}" width="${W - l - r}" height="${(c.ys(c.normal[0]) - c.ys(c.normal[1])).toFixed(1)}" rx="4" fill="#e2dffb"><title>Normal range ${c.normal[0]} to ${c.normal[1]}</title></rect>`;
   for (const s of spans) {
     const x0 = Math.max(l, c.xs(s.start)), x1 = Math.min(W - r, c.xs(s.end));
-    if (x1 > x0) svg += `<rect x="${x0.toFixed(1)}" y="${t}" width="${(x1 - x0).toFixed(1)}" height="${H - t - b}" fill="${s.sev === "high" ? CORAL : LIME}" opacity="${s.sev === "high" ? 0.13 : 0.4}"/>`;
+    if (x1 > x0) svg += `<rect x="${x0.toFixed(1)}" y="${t}" width="${(x1 - x0).toFixed(1)}" height="${H - t - b}" fill="${s.sev === "high" ? ROSE : AMBER}" opacity="${s.sev === "high" ? 0.14 : 0.2}"/>`;
   }
   for (const v of ends) svg += `<text x="${l - 7}" y="${(c.ys(v) + 3.5).toFixed(1)}" text-anchor="end">${fmt(v, d)}</text>`;
   c.keys.forEach((k, j) => {
@@ -764,12 +818,12 @@ async function loadEval() {
 
   body.innerHTML = `
     <div class="kpis">
-      <div class="kpi lime"><span>Fewer false alarms</span><b>${fmt(fewer, 1)}<u>%</u></b><small>${fmt(base?.false_alarms_per_patient_day, 1)} down to ${fmt(ours.false_alarms_per_patient_day, 2)} per patient-day</small></div>
-      <div class="kpi dark"><span>Events detected</span><b>${fmt(100 * ours.recall, 0)}<u>%</u></b><small>${ours.detected} of ${ours.events}, ${ours.missed} missed</small></div>
-      <div class="kpi lav"><span>Median delay</span><b>${fmt(ours.delay_median_s / 60, 1)}<u>min</u></b><small>From onset. 90% within ${minutes(ours.delay_p90_s)}</small></div>
-      <div class="kpi"><span>Alerts that were real</span><b>${fmt(100 * ours.ppv, 1)}<u>%</u></b><small>Bedside limits: ${fmt(100 * (base?.ppv || 0), 1)}%</small></div>
+      <div class="card kpi deep"><span>Fewer false alarms</span><b>${fmt(fewer, 1)}<u>%</u></b><small>${fmt(base?.false_alarms_per_patient_day, 1)} down to ${fmt(ours.false_alarms_per_patient_day, 2)} per patient-day</small></div>
+      <div class="card kpi"><span>Events detected</span><b>${fmt(100 * ours.recall, 0)}<u>%</u></b><small>${ours.detected} of ${ours.events}, ${ours.missed} missed</small></div>
+      <div class="card kpi"><span>Median delay</span><b>${fmt(ours.delay_median_s / 60, 1)}<u>min</u></b><small>From onset. 90% within ${minutes(ours.delay_p90_s)}</small></div>
+      <div class="card kpi"><span>Alerts that were real</span><b>${fmt(100 * ours.ppv, 1)}<u>%</u></b><small>Bedside limits: ${fmt(100 * (base?.ppv || 0), 1)}%</small></div>
     </div>
-    <section class="card scroll-x"><header><span class="ico"><svg><use href="#i-chart"/></svg></span><h2>Detector comparison</h2></header>
+    <section class="card scroll-x"><h2>Detector comparison</h2>
       <table class="table"><thead><tr><th>Detector</th><th class="txt">How it decides</th><th>Detected</th><th>Missed</th><th>Alerts that were real</th><th>False alarms per patient-day</th><th>Median delay</th></tr></thead><tbody>
       ${rows.map((r) => `<tr class="${r.detector === ev.primary ? "ours" : ""}"><td>${esc(DETECTORS[r.detector]?.[0] || r.detector)}</td><td class="txt">${esc(DETECTORS[r.detector]?.[1] || "")}</td>
         <td>${fmt(100 * r.recall, 1)}%</td><td>${r.missed}</td><td>${fmt(100 * (r.ppv || 0), 1)}%</td>
@@ -777,13 +831,13 @@ async function loadEval() {
         <td>${cell(minutes(r.delay_median_s), r.delay_median_s, most("delay_median_s"))}</td></tr>`).join("")}
       </tbody></table></section>
     <div class="two">
-      <section class="card dark"><header><span class="ico"><svg><use href="#i-people"/></svg></span><h2>Test ward</h2></header><ul class="facts">
+      <section class="card"><h2>Test ward</h2><ul class="facts">
         <li><span>Patients and duration</span><b>${c.patients} for ${c.hours} h</b></li>
         <li><span>Readings scored</span><b>${c.readings.toLocaleString("en-GB")}</b></li>
         <li><span>Clinical events</span><b>${c.events}</b></li>
         <li><span>Sensor faults and harmless episodes</span><b>${c.artifacts.toLocaleString("en-GB")}</b></li>
         <li><span>Processing time per reading, all six detectors</span><b>${fmt(lat.mean_us_per_reading)} µs</b></li></ul></section>
-      <section class="card"><header><span class="ico"><svg><use href="#i-pulse"/></svg></span><h2>Trained model</h2></header>${mo.available ? `<ul class="facts">
+      <section class="card"><h2>Trained model</h2>${mo.available ? `<ul class="facts">
         <li><span>Gradient-boosted trees</span><b>${mo.gbm.iterations} iterations</b></li>
         <li><span>Validation AUROC</span><b>${fmt(mo.reading_level.gbm_auroc, 3)}</b></li>
         <li><span>Validation AUPRC</span><b>${fmt(mo.reading_level.gbm_auprc, 3)}</b></li>
@@ -804,18 +858,18 @@ async function loadAudit() {
 // -------------------------------------------------------------- navigation
 
 function show(view) {
-  if (!TITLES[view]) return;
+  if (!VIEWS.includes(view)) return;
+  hideTip();
   state.view = view;
-  for (const b of $$(".nav")) { b.classList.toggle("active", b.dataset.view === view); b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false"); }
-  for (const v of Object.keys(TITLES)) $(`#view-${v}`).classList.toggle("hidden", v !== view);
-  [$("#title").textContent, $("#subtitle").textContent] = TITLES[view];
+  for (const b of $$(".nav[data-view]")) { b.classList.toggle("active", b.dataset.view === view); b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false"); }
+  for (const v of VIEWS) $(`#view-${v}`).classList.toggle("hidden", v !== view);
   $("#panel").scrollTop = 0;
   if (view === "eval" && !state.evalLoaded) loadEval();
   if (view === "audit") loadAudit();
-  if (view === "ward" && state.keys.length) { state.order = ""; renderAll(); }
+  if ((view === "ward" || view === "beds") && state.keys.length) { state.order = ""; renderAll(); }
 }
 
-// #view=eval or #view=audit opens that page, #patient=PT-XXXX opens a patient, #patient=top the most acute one
+// #view=beds, #view=eval or #view=audit opens that page, #patient=PT-XXXX opens a patient, #patient=top the most acute one
 let hashApplied = false;
 function applyHash() {
   if (hashApplied) return;
@@ -833,46 +887,36 @@ function segmented(id, attr, apply) {
 }
 
 function wire() {
-  $$(".nav").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
+  $$(".nav[data-view]").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
   $$("[data-goto]").forEach((b) => b.addEventListener("click", () => show(b.dataset.goto)));
   segmented("sort", "sort", (v) => { state.sort = v; arrangeGrid(); });
-  segmented("feed-mode", "feed", (v) => { state.feedMode = v; renderFeed(); refreshTimes(); });
+  segmented("feed-mode", "feed", (v) => { state.feedMode = v; renderFeed(); refreshTags(); });
   segmented("d-range", "min", (v) => { state.drawerMin = Number(v); loadDrawer(); });
   $("#only-alerting").addEventListener("change", (e) => { state.onlyAlerting = e.target.checked; arrangeGrid(); });
-  $("#search").addEventListener("input", (e) => { state.query = e.target.value; if (state.view !== "ward") show("ward"); arrangeGrid(); });
+  $("#search").addEventListener("input", (e) => { state.query = e.target.value; arrangeGrid(); });
   $("#search").addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
     const hit = byBed().filter(matches);
-    if (hit.length === 1) openDrawer(hit[0]); else $(".beds-head").scrollIntoView({ block: "start" });
+    if (hit.length === 1) openDrawer(hit[0]);
   });
   $("#bell").addEventListener("click", () => {
-    show("ward");
+    show("beds");
     $('#feed-mode [data-feed="active"]').click();
     $("#feed").scrollIntoView({ block: "nearest" });
     $("#feed").focus({ preventScroll: true });
   });
   $("#burden-step").addEventListener("change", (e) => { state.burdenStep = Number(e.target.value); renderBurden(); });
 
-  // alarm burden: hovering or focusing a period highlights it, leaving goes back to the current one
-  const pick = (e) => { const s = e.target.closest?.(".slot"); if (s) $$("#burden .slot").forEach((x) => x.classList.toggle("on", x === s)); };
-  const unpick = () => $$("#burden .slot").forEach((x, i, all) => x.classList.toggle("on", i === all.length - 1));
-  $("#burden").addEventListener("pointerover", pick);
-  $("#burden").addEventListener("focusin", pick);
-  $("#burden").addEventListener("pointerleave", unpick);
-  $("#burden").addEventListener("focusout", unpick);
-
-  const dotTip = (e) => {
-    const g = e.target.closest?.(".col");
-    if (!g) { hideTip(); return; }
-    const p = state.patients.get(g.dataset.pid) || {}, r = g.getBoundingClientRect();
-    showTip(r.left + r.width / 2, r.top, `NEWS2 ${p.latest?.news2 ?? "–"}`, [`Bed ${bedNo(p.meta?.bed)}, ${conditionName(p.meta?.condition)}`]);
-  };
-  $("#dots").addEventListener("pointerover", dotTip);
-  $("#dots").addEventListener("focusin", dotTip);
-  $("#dots").addEventListener("pointerleave", hideTip);
-  $("#dots").addEventListener("focusout", hideTip);
-  $("#dots").addEventListener("click", (e) => { const g = e.target.closest(".col"); if (g) openDrawer(g.dataset.pid); });
-  $("#dots").addEventListener("keydown", (e) => { const g = e.target.closest(".col"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDrawer(g.dataset.pid); } });
+  for (const [id, tip] of [["#globe", globeTip], ["#burden", burdenTip]]) {
+    $(id).addEventListener("pointerover", tip);
+    $(id).addEventListener("pointerleave", hideTip);
+  }
+  $("#globe").addEventListener("focusin", globeTip);
+  $("#globe").addEventListener("focusout", hideTip);
+  $("#globe").addEventListener("click", (e) => { const g = e.target.closest(".bed"); if (g) openDrawer(g.dataset.pid); });
+  $("#globe").addEventListener("keydown", (e) => { const g = e.target.closest(".bed"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDrawer(g.dataset.pid); } });
+  $("#trend").addEventListener("pointermove", trendHover);
+  $("#trend").addEventListener("pointerleave", trendHover);
 
   $("#d-charts").addEventListener("pointermove", chartHover);
   $("#d-charts").addEventListener("pointerleave", chartHover);
@@ -882,7 +926,7 @@ function wire() {
     if (ack) { openAck(ack.dataset.ack); return; }
     if (e.target.closest("[data-close]")) closeDrawer();
     if (e.target.closest("[data-cancel]") || e.target.id === "ack-dialog") closeAck();
-    const card = e.target.closest(".feed .alert");
+    const card = e.target.closest(".feed .alert, .u");
     if (card) openDrawer(card.dataset.pid);
   });
   document.addEventListener("keydown", (e) => {

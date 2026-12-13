@@ -281,35 +281,48 @@ down-sample inside the database with an aggregation pipeline (`$dateTrunc` + `$a
 A single-page "central station" served by FastAPI. A background consumer feeds an in-memory
 hub; every second the hub pushes one compact update (changed patients + KPIs) over a
 WebSocket; alerts are pushed immediately. It is plain HTML, CSS and JavaScript with no
-framework and no build step. The visual style follows Nixtio's *Health Monitoring Dashboard*
-concept on Dribbble (reference 13); the layout, charts and code are our own, because every
-element had to show real ward data.
+framework and no build step. The visual style follows the *Dataviz dashboard template* by Alien
+pixels on Dribbble (reference 13); the layout, charts and code are our own, because every element
+had to show real ward data. The template's world map, for example, became a map of the ward.
 
 ![Ward dashboard](images/dashboard.png)
 
-Colour carries meaning and is used consistently: lavender is normal, lime means *worth a look*
-(medium severity), and coral appears only for high severity. Every coloured mark also has a
-label or number, so nothing depends on colour vision alone.
+Colour carries meaning and is used consistently: violet is normal, amber is medium severity, and
+rose marks high severity only. The palette was checked for colour-blind readers, and every coloured
+mark also has a label or number, so nothing depends on colour vision alone.
 
-* **Patients by risk** - how many patients sit in each NEWS2 risk group, as bubbles and as a
-  share of the ward.
-* **Active alerts** and **alert latency** - open and unacknowledged alerts by severity, and the
-  time from gateway to screen (median and 95th percentile).
-* **NEWS2 by bed** - one column per bed and one dot per NEWS2 point, so a deteriorating patient
-  stands out across the whole ward. Selecting a column opens that patient.
-* **Alarm burden** - alerts raised by VitalWatch next to the alarms that bedside limits would have
-  sounded, per 10 minutes, 30 minutes or hour. The processor runs the threshold detector in
-  shadow mode to measure this live.
-* **Alert list** - always visible, unacknowledged first and then by severity, each with its reasons
-  and an *Acknowledge* button (staff ID + note, written to the audit trail); a log shows every
-  transition.
-* **Bed cards** - HR, SpO2, BP, RR and temperature with out-of-range values highlighted, NEWS2,
-  oxygen and SpO2 scale, model risk, and the last 15 minutes: each heart-rate capsule spans the
-  lowest to highest reading of its slice, with SpO2 on its own strip below. Beds can be searched,
-  filtered to those with alerts, and sorted by bed or acuity.
+The **overview** fits on one screen:
+
+* **The ward globe** - every bed is an island of hexagons. Bright hexagons count the NEWS2 points and
+  the numbered marker takes the colour of the worst active alert, so a deteriorating patient stands
+  out across the whole ward. Selecting a bed opens that patient. The globe deliberately does not
+  turn: all beds always face the viewer, because a bed that is out of sight is a safety problem. The
+  layout also keeps every island clear of the cards and gives each bed the same visible area.
+* **Patients by risk** - how many patients sit in each of the four NEWS2 bands.
+* **Alarms avoided** - bedside-limit alarms above the line and VitalWatch alerts below it, on one
+  scale, per 2, 10 or 30 minutes. The processor runs the threshold detector in shadow mode to
+  measure this live.
+* **Ward NEWS2** - the ward average and the highest bed over the last 15 minutes.
+* **Most urgent**, **active alerts** and **seen by staff** - which patients to see first, open alerts by
+  severity, and how many of them somebody has acknowledged.
+* **Time to this screen** - the delay from gateway to screen for alerts and readings (median and 95th
+  percentile).
+
+The other pages go into detail:
+
+* **Beds and alerts** - one card per bed with HR, SpO2, BP, RR and temperature (out-of-range values
+  highlighted), NEWS2, oxygen and SpO2 scale, model risk, and the last 15 minutes: each heart-rate
+  capsule spans the lowest to highest reading of its slice, with SpO2 on its own strip below. Beds
+  can be searched, filtered to those with alerts, and sorted by bed or acuity. Next to them is the
+  alert list, unacknowledged first and then by severity, each alert with its reasons and an
+  *Acknowledge* button (staff ID + note, written to the audit trail); a log shows every transition.
 * **Patient panel** - NEWS2 and model risk, current values against the patient's *usual* values, and
   30 min / 1 h / 3 h trends from MongoDB with the normal range and alert episodes shaded.
-* **Evaluation and audit pages** - the test-ward results and the acknowledgement log.
+* **Evaluation and audit trail** - the test-ward results and the acknowledgement log.
+
+If the connection to the server drops, the dashboard says that its values are no longer live.
+
+![Beds and alerts](images/beds.png)
 
 ![Patient panel](images/patient.png)
 
@@ -429,7 +442,7 @@ what the trained model adds - and what the hybrid uses it for.
 
 ![Timeline](figures/timeline.png)
 
-The timeline shows one septic patient for four hours: the green band is the event, grey bands
+The timeline shows one septic patient for four hours: the violet band is the event, grey bands
 are artefacts (three dislodged temperature probes, SpO2 probe-offs, motion). The bedside
 threshold raised **292** alarms, 15 of them before the sepsis began or after it was over; the hybrid raised
 **14**, every one of them during the event (fever, tachypnoea, tachycardia, hypotension and
@@ -577,8 +590,8 @@ system encodes a deliberately conservative stance:
 #### 9.4.3 Automation bias and deskilling
 People over-trust automated systems, both in what they flag and - more dangerously - in
 what they *don't*. "No alert" must never be read as "patient is fine". The dashboard
-therefore always shows the raw numbers, trends and NEWS2 for every patient, not just the
-alerting ones; model risk is shown as a separate, clearly labelled bar; and every alert
+therefore shows NEWS2 for every bed on the overview, and the raw numbers and trends of every
+patient on the beds page, not just the alerting ones; model risk is shown as a separate, clearly labelled bar; and every alert
 states its *reasons* ("SpO2 86 % sustained over 60 s", "heart rate 118 vs usual 74"), so
 staff can check the machine's reasoning against the patient in front of them.
 
@@ -709,8 +722,8 @@ event and a false alarm belongs to clinicians. Those are documented, not hidden.
 10. Regulation (EU) 2016/679 (General Data Protection Regulation), Art. 5, 6, 9, 25, 35; Recital 26.
 11. Regulation (EU) 2017/745 (Medical Devices Regulation), Annex VIII, Rule 11.
 12. Pedregosa F, et al. Scikit-learn: machine learning in Python. *JMLR.* 2011;12:2825-2830.
-13. Nixtio. *Health Monitoring Dashboard UI Design.* Dribbble.
-    <https://dribbble.com/shots/26985959-Health-Monitoring-Dashboard-UI-Design> (visual style of the dashboard).
+13. Alien pixels. *Dataviz dashboard template for FIGMA.* Dribbble.
+    <https://dribbble.com/shots/26462535-Dataviz-dashboard-template-for-FIGMA> (visual style of the dashboard).
 
 ## Appendix A - Reproducing every number in this report
 

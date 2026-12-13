@@ -119,7 +119,12 @@ processor scales out by adding consumers. Details, delivery guarantees and failu
 |---|---|
 | ![Patient panel](docs/images/patient.png) | ![Evaluation page](docs/images/evaluation.png) |
 
-Visual style inspired by Nixtio's [Health Monitoring Dashboard](https://dribbble.com/shots/26985959-Health-Monitoring-Dashboard-UI-Design) concept.
+![Beds and alerts page: one card per bed, the alert list with reasons and Acknowledge buttons](docs/images/beds.png)
+
+The globe on the overview is the ward: every bed is an island, each bright hexagon is one NEWS2 point, and the
+bed's marker turns amber or rose while it has a medium or high alert. Click a bed to open that patient.
+
+Visual style inspired by the [Dataviz dashboard template](https://dribbble.com/shots/26462535-Dataviz-dashboard-template-for-FIGMA) by Alien pixels.
 
 ## How it works
 

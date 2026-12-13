@@ -103,12 +103,14 @@ def test_dashboard_api_and_acknowledgement():
     app = create_app(bus, settings, repo, start_consumer=False)
     with TestClient(app) as client:
         assert client.get("/healthz").json()["ok"]
-        for path in ("/", "/static/app.js", "/static/style.css"):
+        for path in ("/", "/static/app.js", "/static/globe.js", "/static/style.css"):
             r = client.get(path)
             assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
         snap = client.get("/api/snapshot").json()
         assert snap["type"] == "snapshot"
-        app.state.hub.on_enriched([{"patient_id": "PT-1", "ts": 100.0, "bed": "B01", "hr": 80.0}])
+        app.state.hub.on_enriched([{"patient_id": "PT-1", "ts": 100.0, "bed": "B01", "hr": 80.0, "news2": 3}])
+        snap = client.get("/api/snapshot").json()  # the overview draws the ward's NEWS2 from these trends
+        assert dict(zip(snap["trend_keys"], snap["patients"]["PT-1"]["trend"][-1]))["news2"] == 3
         hist = client.get("/api/patients/PT-1/history", params={"minutes": 5}).json()
         assert len(hist["points"]) == 20 and hist["alerts"][0]["category"] == "hypotension"
         assert client.get("/api/episodes", params={"status": "active"}).json()[0]["episode_id"] == "e1"

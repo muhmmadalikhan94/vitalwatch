@@ -27,9 +27,9 @@ from ..streaming import Bus
 log = logging.getLogger("vitalwatch.dashboard")
 
 TREND_POINTS = 180  # ~15 min at 5 s sim-time
-BURDEN_BUCKET_S = 600  # alarm-burden chart resolution, in monitor time
-BURDEN_BUCKETS = 48  # keep 8 hours
-TREND_KEYS = ("ts", "hr", "spo2", "rr", "sbp", "dbp", "temp", "risk")
+BURDEN_BUCKET_S = 120  # alarm-burden chart resolution, in monitor time
+BURDEN_BUCKETS = 240  # keep 8 hours
+TREND_KEYS = ("ts", "hr", "spo2", "rr", "sbp", "dbp", "temp", "risk", "news2")
 
 
 def _pct(values, q: float) -> float | None:

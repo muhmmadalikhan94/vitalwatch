@@ -22,13 +22,14 @@ DOCS = ROOT / "docs"
 REPORTS = ROOT / "reports"
 FIG_DATA = "figure_data.json"
 
-PALETTE = {
-    "threshold": "#c0392b",
-    "rules": "#e67e22",
-    "baseline": "#8e44ad",
-    "iforest": "#7f8c8d",
-    "ml": "#2980b9",
-    "hybrid": "#27ae60",
+INK = "#2f2b6b"
+PALETTE = {  # the same colours as the dashboard: pink = bedside limits, violet = what is deployed
+    "threshold": "#f5809b",
+    "rules": "#ef9a2d",
+    "baseline": "#41aeea",
+    "iforest": "#a3a0c2",
+    "ml": "#2f9e8f",
+    "hybrid": "#6f5fe8",
 }
 
 
@@ -41,6 +42,7 @@ def render(data: dict, fig_dir: Path = DOCS / "figures") -> list[dict]:
     plt.rcParams.update({
         "figure.dpi": 130, "savefig.dpi": 130, "font.size": 9.5, "axes.spines.top": False, "axes.spines.right": False,
         "axes.grid": True, "grid.alpha": 0.25, "axes.titleweight": "bold", "axes.titlesize": 10.5,
+        "text.color": INK, "axes.labelcolor": INK, "axes.edgecolor": "#a3a0c2", "xtick.color": INK, "ytick.color": INK,
     })
     fig_dir.mkdir(parents=True, exist_ok=True)
     names = data["names"]
@@ -87,7 +89,7 @@ def render(data: dict, fig_dir: Path = DOCS / "figures") -> list[dict]:
     fig, ax = plt.subplots(figsize=(7.5, 3.4))
     series = [np.asarray(det[n]["delays"], dtype=float) / 60 for n in names]
     box_kw = dict(tick_labels=names, patch_artist=True, flierprops={"markersize": 3, "alpha": 0.5},
-                  medianprops={"color": "black"})
+                  medianprops={"color": INK})
     data_ = [s if len(s) else [np.nan] for s in series]
     try:
         bp = ax.boxplot(data_, orientation="horizontal", **box_kw)  # matplotlib >= 3.10
@@ -110,7 +112,7 @@ def render(data: dict, fig_dir: Path = DOCS / "figures") -> list[dict]:
                     color=PALETTE[key], ms=3.5, lw=1.4, label=label, alpha=0.9)
         pts = {n: (max(det[n]["fa_pd"], 0.01), 100 * det[n]["recall"]) for n in names}
         for n, (x, r) in pts.items():
-            ax.scatter(x, r, s=70, color=PALETTE.get(n, "#555"), edgecolor="black", zorder=5)
+            ax.scatter(x, r, s=70, color=PALETTE.get(n, "#555"), edgecolor=INK, zorder=5)
             # if another point sits close by and to the right, put this label on the left
             crowded = any(m != n and abs(np.log10(px) - np.log10(x)) < 0.35 and abs(pr - r) < 0.4 and px > x
                           for m, (px, pr) in pts.items())
@@ -145,15 +147,15 @@ def render(data: dict, fig_dir: Path = DOCS / "figures") -> list[dict]:
     tl = data.get("timeline")
     if tl:
         t = np.asarray(tl["t"], dtype=float)
-        panels = [p for p in [("hr", "HR (bpm)", "#27ae60"), ("spo2", "SpO2 (%)", "#2980b9"), ("rr", "RR (/min)", "#b7950b"),
-                              ("sbp", "SBP (mmHg)", "#c0392b"), ("temp", "Temp (°C)", "#e67e22")] if p[0] in tl]
+        panels = [p for p in [("hr", "HR (bpm)", INK), ("spo2", "SpO2 (%)", INK), ("rr", "RR (/min)", INK),
+                              ("sbp", "SBP (mmHg)", INK), ("temp", "Temp (°C)", INK)] if p[0] in tl]
         fig, axes = plt.subplots(len(panels) + 1, 1, figsize=(10, 1.55 * len(panels) + 1.6), sharex=True,
                                  gridspec_kw={"height_ratios": [3] * len(panels) + [2.4]})
         for ax, (k, label, c) in zip(axes, panels):
             v = np.array([np.nan if x is None else x for x in tl[k]], dtype=float)
             ax.plot(t, v, color=c, lw=0.9)
             ax.set_ylabel(label, fontsize=8.5)
-            ax.axvspan(0, tl["event_end_min"], color="#27ae60", alpha=0.08, lw=0)
+            ax.axvspan(0, tl["event_end_min"], color=PALETTE["hybrid"], alpha=0.13, lw=0)
             for a0, a1, _ in tl["artifacts"]:
                 ax.axvspan(a0, max(a1, a0 + 0.1), color="grey", alpha=0.28, lw=0)
         ax = axes[-1]
@@ -166,7 +168,7 @@ def render(data: dict, fig_dir: Path = DOCS / "figures") -> list[dict]:
         ax.set_ylim(-0.6, len(rows) - 0.4)
         ax.invert_yaxis()
         kind = tl["kind"].replace("_", " ")
-        ax.set_xlabel(f"minutes relative to onset of {kind} (green band = event, grey = artefacts; count = alerts raised)")
+        ax.set_xlabel(f"minutes relative to onset of {kind} (violet band = event, grey = artefacts; count = alerts raised)")
         axes[0].set_title(f"Patient {tl['pid']}: every alert each detector raised")
         save(fig, "timeline.png", f"One patient's {kind}: vitals, artefacts (grey) and every alert raised")
     return made

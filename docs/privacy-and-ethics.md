@@ -82,8 +82,8 @@ system encodes a deliberately conservative stance:
 ### 4.3 Automation bias and deskilling
 People over-trust automated systems, both in what they flag and - more dangerously - in
 what they *don't*. "No alert" must never be read as "patient is fine". The dashboard
-therefore always shows the raw numbers, trends and NEWS2 for every patient, not just the
-alerting ones; model risk is shown as a separate, clearly labelled bar; and every alert
+therefore shows NEWS2 for every bed on the overview, and the raw numbers and trends of every
+patient on the beds page, not just the alerting ones; model risk is shown as a separate, clearly labelled bar; and every alert
 states its *reasons* ("SpO2 86 % sustained over 60 s", "heart rate 118 vs usual 74"), so
 staff can check the machine's reasoning against the patient in front of them.
 
