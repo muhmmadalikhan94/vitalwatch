@@ -4,7 +4,7 @@
 
 **A real-time patient monitoring system with stream processing, anomaly detection and NoSQL storage**
 
-![python](https://img.shields.io/badge/python-3.10%2B-3776ab)
+![python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 ![kafka](https://img.shields.io/badge/Apache%20Kafka-KRaft-231f20)
 ![mongodb](https://img.shields.io/badge/MongoDB-time--series-47a248)
 ![tests](https://img.shields.io/badge/tests-pytest-0a9edc)

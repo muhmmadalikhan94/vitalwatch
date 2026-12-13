@@ -7,11 +7,13 @@ name = "vitalwatch"
 version = "1.0.0"
 description = "Real-time patient vitals monitoring with stream processing, anomaly detection and NoSQL storage"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
     "numpy>=1.26",
-    "scikit-learn>=1.4",
+    # the trained model in models/ is a pickle, which only its own scikit-learn release line can read;
+    # to move to a newer one, change this and run `vitalwatch train`
+    "scikit-learn>=1.9,<1.10",
     "joblib>=1.3",
     "fastapi>=0.110",
     "uvicorn[standard]>=0.29",

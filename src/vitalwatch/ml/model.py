@@ -11,6 +11,7 @@ from pathlib import Path
 
 import joblib
 import numpy as np
+import sklearn
 
 from ..processing.features import FEATURE_NAMES
 
@@ -79,13 +80,20 @@ class RiskModel:
         if not path.exists():
             log.warning("no model at %s - ML detectors disabled (run `vitalwatch train`)", path)
             return None
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")  # sklearn minor-version pickle warnings
-            blob = joblib.load(path)
-        if blob.get("feature_names") != FEATURE_NAMES:
-            raise RuntimeError("model was trained on a different feature set - retrain with `vitalwatch train`")
         meta_path = directory / META_FILE
         meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")  # sklearn patch-version pickle warnings
+                blob = joblib.load(path)
+            # a model from another scikit-learn release can load fine and only fail once it is used
+            blob["gbm"].predict_proba(np.zeros((1, len(FEATURE_NAMES))))
+        except Exception as exc:  # noqa: BLE001 - whatever is wrong with it, the ward must keep its alerts
+            log.error("cannot use the model at %s (saved with scikit-learn %s, installed %s): %s - ML detectors "
+                      "disabled, retrain with `vitalwatch train`", path, meta.get("sklearn", "?"), sklearn.__version__, exc)
+            return None
+        if blob.get("feature_names") != FEATURE_NAMES:
+            raise RuntimeError("model was trained on a different feature set - retrain with `vitalwatch train`")
         p = blob["params"]
         return cls(
             gbm=blob["gbm"],
