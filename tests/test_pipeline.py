@@ -73,6 +73,23 @@ def test_services_end_to_end_with_dlq_and_storage():
     assert a["reasons"] and a["episode_id"] and a["reading_ingest_ts"]
 
 
+def test_hub_counts_alarm_burden_per_period():
+    from vitalwatch.dashboard.hub import BURDEN_BUCKET_S, BURDEN_BUCKETS, LiveHub
+
+    hub = LiveHub()
+    t0 = 1000 * BURDEN_BUCKET_S
+    hub.on_enriched([{"patient_id": "PT-1", "ts": t0 + s, "naive_alarm": s < 15} for s in range(0, 60, 5)])
+    alert = {"alert_id": "a1", "episode_id": "e1", "patient_id": "PT-1", "category": "fever", "severity": 2,
+             "severity_name": "medium", "status": "raised", "ts": t0 + BURDEN_BUCKET_S, "onset_ts": t0}
+    hub.on_alerts([alert, {**alert, "alert_id": "a2", "status": "resolved", "ts": t0 + BURDEN_BUCKET_S + 5}])
+    assert hub.stats()["burden"] == [[t0, 3, 0], [t0 + BURDEN_BUCKET_S, 0, 1]]  # resolving is not an alarm
+
+    for i in range(2, BURDEN_BUCKETS + 5):  # old periods are dropped, so memory stays bounded
+        hub.on_enriched([{"patient_id": "PT-1", "ts": t0 + i * BURDEN_BUCKET_S}])
+    burden = hub.stats()["burden"]
+    assert len(burden) == BURDEN_BUCKETS and burden[-1][0] == t0 + (BURDEN_BUCKETS + 4) * BURDEN_BUCKET_S
+
+
 def test_dashboard_api_and_acknowledgement():
     settings = Settings()
     bus = InMemoryBus()
@@ -86,6 +103,9 @@ def test_dashboard_api_and_acknowledgement():
     app = create_app(bus, settings, repo, start_consumer=False)
     with TestClient(app) as client:
         assert client.get("/healthz").json()["ok"]
+        for path in ("/", "/static/app.js", "/static/style.css"):
+            r = client.get(path)
+            assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
         snap = client.get("/api/snapshot").json()
         assert snap["type"] == "snapshot"
         app.state.hub.on_enriched([{"patient_id": "PT-1", "ts": 100.0, "bed": "B01", "hr": 80.0}])

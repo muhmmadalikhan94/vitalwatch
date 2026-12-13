@@ -27,6 +27,8 @@ from ..streaming import Bus
 log = logging.getLogger("vitalwatch.dashboard")
 
 TREND_POINTS = 180  # ~15 min at 5 s sim-time
+BURDEN_BUCKET_S = 600  # alarm-burden chart resolution, in monitor time
+BURDEN_BUCKETS = 48  # keep 8 hours
 TREND_KEYS = ("ts", "hr", "spo2", "rr", "sbp", "dbp", "temp", "risk")
 
 
@@ -56,7 +58,7 @@ class LiveHub:
         self.naive_alarms = 0
         self.started = time.time()
         self._rate_window: deque[tuple[float, int]] = deque(maxlen=30)
-        self.stats_history: deque[dict] = deque(maxlen=36)  # one entry per tick, for the metric-card bar charts
+        self.burden: dict[int, list[int]] = {}  # bucket start -> [bedside-limit alarms, alerts raised here]
         self.sim_now: float | None = None
 
     # -------------------------------------------------------------- ingestion
@@ -73,6 +75,7 @@ class LiveHub:
             self.readings += 1
             if m.get("naive_alarm"):
                 self.naive_alarms += 1
+            self._count_burden(m["ts"], naive=int(bool(m.get("naive_alarm"))))
             if m.get("ingest_ts"):
                 self.reading_latency_ms.append((now - m["ingest_ts"]) * 1000)
                 if m.get("processed_at"):
@@ -103,6 +106,7 @@ class LiveHub:
                 }
             if a["status"] == "raised":
                 self.alerts_raised += 1
+                self._count_burden(a["ts"], raised=1)
             if a["status"] == "resolved":
                 ep["status"] = "resolved"
                 ep["resolved_ts"] = a["ts"]
@@ -115,6 +119,16 @@ class LiveHub:
             self.feed.appendleft({**a, "received_at": now})
             self._broadcast({"type": "alert", "alert": a, "episode": ep})
         self._prune()
+
+    def _count_burden(self, ts: float, naive: int = 0, raised: int = 0) -> None:
+        key = int(ts // BURDEN_BUCKET_S) * BURDEN_BUCKET_S
+        counts = self.burden.get(key)
+        if counts is None:
+            counts = self.burden[key] = [0, 0]
+            while len(self.burden) > BURDEN_BUCKETS:
+                del self.burden[min(self.burden)]
+        counts[0] += naive
+        counts[1] += raised
 
     def _prune(self) -> None:
         if len(self.episodes) < 500:
@@ -156,6 +170,8 @@ class LiveHub:
             "alerts_raised": self.alerts_raised,
             "naive_alarms": self.naive_alarms,
             "suppressed_pct": suppressed,
+            "burden_bucket_s": BURDEN_BUCKET_S,
+            "burden": [[ts, *self.burden[ts]] for ts in sorted(self.burden)],
             "latency_reading_p50_ms": _pct(self.reading_latency_ms, 50),
             "latency_reading_p95_ms": _pct(self.reading_latency_ms, 95),
             "latency_alert_p50_ms": _pct(self.alert_latency_ms, 50),
@@ -184,7 +200,6 @@ class LiveHub:
             "episodes": eps,
             "feed": list(self.feed)[:100],
             "stats": self.stats(),
-            "history": list(self.stats_history),
         }
 
     # ------------------------------------------------------------- websockets
@@ -201,9 +216,7 @@ class LiveHub:
             await asyncio.sleep(period)
             updates = {pid: self.patient_view(pid, full_trend=False) for pid in self.dirty}
             self.dirty.clear()
-            stats = self.stats()
-            self.stats_history.append({k: stats[k] for k in ("readings_per_s", "active_alerts", "latency_reading_p50_ms", "unacknowledged")})
-            self._broadcast({"type": "tick", "updates": updates, "stats": stats})
+            self._broadcast({"type": "tick", "updates": updates, "stats": self.stats()})
 
     # -------------------------------------------------------------- consumer
 

@@ -50,6 +50,14 @@ def create_app(bus: Bus, settings: Settings, repo: Repository, start_consumer: b
     app.state.hub = hub
     app.state.repo = repo
 
+    @app.middleware("http")
+    async def always_revalidate(request, call_next):
+        # the page and its assets change together, so browsers must check for a newer copy every time
+        response = await call_next(request)
+        if request.url.path == "/" or request.url.path.startswith(("/static", "/figures")):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
     # ------------------------------------------------------------------ pages
 
     @app.get("/", include_in_schema=False)

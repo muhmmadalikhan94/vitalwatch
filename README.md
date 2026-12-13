@@ -115,9 +115,11 @@ processor scales out by adding consumers. Details, delivery guarantees and failu
 
 ## The dashboard
 
-| Patient drawer - NEWS2 gauge, values vs. usual, trends with alert episodes | Evaluation view - the test-ward results, live in the app |
+| Patient panel: NEWS2, values against the patient's usual, trends with alert episodes | Evaluation page: the test-ward results, live in the app |
 |---|---|
-| ![Patient drawer](docs/images/patient.png) | ![Evaluation view](docs/images/evaluation.png) |
+| ![Patient panel](docs/images/patient.png) | ![Evaluation page](docs/images/evaluation.png) |
+
+Visual style inspired by Nixtio's [Health Monitoring Dashboard](https://dribbble.com/shots/26985959-Health-Monitoring-Dashboard-UI-Design) concept.
 
 ## How it works
 

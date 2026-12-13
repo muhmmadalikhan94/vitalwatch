@@ -280,29 +280,38 @@ down-sample inside the database with an aggregation pipeline (`$dateTrunc` + `$a
 
 A single-page "central station" served by FastAPI. A background consumer feeds an in-memory
 hub; every second the hub pushes one compact update (changed patients + KPIs) over a
-WebSocket; alerts are pushed immediately. The visual design follows a community health
-monitoring UI kit - near-black canvas, soft gradient cards, glowing bar charts and ring
-gauges - adapted to clinical content and built without any front-end framework or build step.
+WebSocket; alerts are pushed immediately. It is plain HTML, CSS and JavaScript with no
+framework and no build step. The visual style follows Nixtio's *Health Monitoring Dashboard*
+concept on Dribbble (reference 13); the layout, charts and code are our own, because every
+element had to show real ward data.
 
 ![Ward dashboard](images/dashboard.png)
 
-* **Header** - greeting, monitor time, uptime and an *alarms avoided* ring: the share of alarms
-  that naive bedside thresholds would have raised but VitalWatch did not (the processor runs the
-  threshold detector in shadow mode to measure this live).
-* **Metric cards** - patients and throughput, active alerts by severity, gateway-to-screen alert
-  latency (p50 / p95) and unacknowledged alerts, each with a live 36-second bar chart.
-* **Ward pulse** - an orb whose glow follows the worst active alert, the number of patients needing
-  attention, median NEWS2, and how many patients sit in each NEWS2 band.
-* **Bed cards** - HR, SpO2, BP, RR, temperature and MAP (values beyond limits flagged ▲ / ▲▲), a
-  NEWS2 ring gauge coloured by band, model risk, glowing HR bars with the SpO2 trace over 15
-  minutes, and the active alert. Cards glow by severity and pulse while unacknowledged.
-* **Alert feed** - active alerts sorted unacknowledged-first by severity, each with its reasons and
-  an *Acknowledge* button (staff ID + note, written to the audit trail); a log of every transition.
-* **Patient drawer** - a large NEWS2 gauge, current values against the patient's *usual* values, and
-  30 min / 1 h / 3 h trends from MongoDB with normal ranges shaded and alert episodes overlaid.
-* **Evaluation and Audit views** - the test-ward results and the acknowledgement log.
+Colour carries meaning and is used consistently: lavender is normal, lime means *worth a look*
+(medium severity), and coral appears only for high severity. Every coloured mark also has a
+label or number, so nothing depends on colour vision alone.
 
-![Patient drawer](images/patient.png)
+* **Patients by risk** - how many patients sit in each NEWS2 risk group, as bubbles and as a
+  share of the ward.
+* **Active alerts** and **alert latency** - open and unacknowledged alerts by severity, and the
+  time from gateway to screen (median and 95th percentile).
+* **NEWS2 by bed** - one column per bed and one dot per NEWS2 point, so a deteriorating patient
+  stands out across the whole ward. Selecting a column opens that patient.
+* **Alarm burden** - alerts raised by VitalWatch next to the alarms that bedside limits would have
+  sounded, per 10 minutes, 30 minutes or hour. The processor runs the threshold detector in
+  shadow mode to measure this live.
+* **Alert list** - always visible, unacknowledged first and then by severity, each with its reasons
+  and an *Acknowledge* button (staff ID + note, written to the audit trail); a log shows every
+  transition.
+* **Bed cards** - HR, SpO2, BP, RR and temperature with out-of-range values highlighted, NEWS2,
+  oxygen and SpO2 scale, model risk, and the last 15 minutes: each heart-rate capsule spans the
+  lowest to highest reading of its slice, with SpO2 on its own strip below. Beds can be searched,
+  filtered to those with alerts, and sorted by bed or acuity.
+* **Patient panel** - NEWS2 and model risk, current values against the patient's *usual* values, and
+  30 min / 1 h / 3 h trends from MongoDB with the normal range and alert episodes shaded.
+* **Evaluation and audit pages** - the test-ward results and the acknowledgement log.
+
+![Patient panel](images/patient.png)
 
 ## 8. Evaluation
 
@@ -700,6 +709,8 @@ event and a false alarm belongs to clinicians. Those are documented, not hidden.
 10. Regulation (EU) 2016/679 (General Data Protection Regulation), Art. 5, 6, 9, 25, 35; Recital 26.
 11. Regulation (EU) 2017/745 (Medical Devices Regulation), Annex VIII, Rule 11.
 12. Pedregosa F, et al. Scikit-learn: machine learning in Python. *JMLR.* 2011;12:2825-2830.
+13. Nixtio. *Health Monitoring Dashboard UI Design.* Dribbble.
+    <https://dribbble.com/shots/26985959-Health-Monitoring-Dashboard-UI-Design> (visual style of the dashboard).
 
 ## Appendix A - Reproducing every number in this report
 

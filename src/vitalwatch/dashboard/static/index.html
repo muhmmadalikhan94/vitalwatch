@@ -3,144 +3,135 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VitalWatch · Central Station</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23101015'/%3E%3Cpath d='M4 17h6l3-7 4 13 3-9 2 3h6' fill='none' stroke='%23ff4d8d' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <title>VitalWatch central station</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23d8f15c'/%3E%3Cpath d='M5 17h5l3-7 5 13 3-8 1.5 2H27' fill='none' stroke='%23222224' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/static/style.css?v=3">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
-      <symbol id="i-ward" viewBox="0 0 24 24"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
-      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
-      <symbol id="i-audit" viewBox="0 0 24 24"><path d="M9 4h6l1 2h3v15H5V6h3zM9 12l2 2 4-4"/></symbol>
-      <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 12h4l2.5-6 4 12 3-8 1.5 2H22"/></symbol>
-      <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5M7 11.5a1.5 1.5 0 1 0 0-.01"/></symbol>
-      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></symbol>
-      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
-      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6zM9 12l2 2 4-4"/></symbol>
+      <symbol id="i-ward" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v14a2 2 0 0 0 2 2h14M9 15v-3M13 15V8M17 15v-5"/></symbol>
+      <symbol id="i-audit" viewBox="0 0 24 24"><path d="M9 5H6.5A1.5 1.5 0 0 0 5 6.500v13A1.500 1.500 0 0 0 6.500 21h11a1.500 1.500 0 0 0 1.500-1.500v-13A1.500 1.500 0 0 0 17.500 5H15M9 3.500h6v3H9zM9 13.500l2.200 2.200L15.500 11.500"/></symbol>
+      <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2.500 12.500h4l2.500-6 4.500 11.500 2.700-7.500 1.300 2h4"/></symbol>
+      <symbol id="i-people" viewBox="0 0 24 24"><path d="M9 11.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 19.500c.6-3 3.200-5 6.500-5s5.900 2 6.500 5M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 15c1.900.8 3.100 2.400 3.500 4.500"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 13.500h6L10.500 21 19 10.500h-6z"/></symbol>
+      <symbol id="i-dots" viewBox="0 0 24 24"><path d="M6 18h.01M6 13h.01M12 18h.01M12 13h.01M12 8h.01M18 18h.01M18 13h.01M18 8h.01M18 3.500h.01" stroke-width="3"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.500 5 6v5.500c0 4.500 3 7.500 7 9 4-1.500 7-4.500 7-9V6zM9 12l2.200 2.200L15.200 10"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.500 4.500"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <pattern id="hatch-lime" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#33342a"/><path d="M0 0v5" stroke="#6f7a3a" stroke-width="2.400"/></pattern>
+      <pattern id="hatch-lav" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#303039"/><path d="M0 0v5" stroke="#625d86" stroke-width="2.400"/></pattern>
     </defs>
   </svg>
 
-  <nav class="rail" aria-label="Main">
-    <div class="logo"><svg viewBox="0 0 24 24"><use href="#i-pulse"/></svg></div>
-    <button class="nav active" data-view="ward"><svg><use href="#i-ward"/></svg><span>Ward</span></button>
-    <button class="nav" data-view="eval"><svg><use href="#i-chart"/></svg><span>Evaluation</span></button>
-    <button class="nav" data-view="audit"><svg><use href="#i-audit"/></svg><span>Audit</span></button>
-    <div class="rail-foot"><span id="conn" class="conn" title="connection">●</span></div>
-  </nav>
+  <div class="shell">
+    <nav class="side" aria-label="Main">
+      <div class="logo"><span><svg><use href="#i-pulse"/></svg></span><b>VitalWatch</b></div>
+      <button class="nav active" data-view="ward"><svg><use href="#i-ward"/></svg><span>Ward</span><em id="nav-badge" class="count hidden"></em></button>
+      <button class="nav" data-view="eval"><svg><use href="#i-chart"/></svg><span>Evaluation</span></button>
+      <button class="nav" data-view="audit"><svg><use href="#i-audit"/></svg><span>Audit trail</span></button>
+      <p id="conn" class="conn" role="status"><i></i><span>Connecting</span></p>
+      <section class="promo">
+        <h2>Alarms avoided</h2>
+        <b id="avoid-pct">–</b>
+        <p id="avoid-text">Compared with the bedside monitor limits.</p>
+        <button class="pill dark" data-goto="eval">See the evaluation</button>
+      </section>
+    </nav>
 
-  <div class="app">
-    <header class="top">
-      <div class="hello">
-        <h1 id="greeting">VitalWatch central station</h1>
-        <p><span id="ward-name">Ward W1</span> · <span id="today">here's your ward overview</span></p>
-      </div>
-      <div class="top-right">
-        <div class="score" title="Share of bedside-limit alarms that VitalWatch did not need to raise">
-          <div class="score-icon"><svg><use href="#i-shield"/></svg></div>
-          <div class="score-text"><small>Alarms avoided</small><b id="score-label">vs bedside limits</b></div>
-          <div class="ring big" id="score-ring" style="--p:0"><span id="score-val">–</span></div>
+    <div class="panel" id="panel">
+      <header class="top">
+        <div class="ward-id">
+          <span class="avatar" id="ward-code" aria-hidden="true">W1</span>
+          <div><b id="ward-name">Ward W1</b><small id="ward-sub">Central station</small></div>
         </div>
-        <div class="chip"><small>Monitor time</small><b id="clock">--:--:--</b></div>
-        <div class="chip"><small>Uptime</small><b id="uptime">–</b></div>
+        <label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search beds" aria-label="Find a bed, condition or patient code"></label>
+        <button class="round" id="bell" aria-label="Show active alerts"><svg><use href="#i-bell"/></svg><em id="bell-badge" class="count hidden"></em></button>
+      </header>
+      <div class="title">
+        <div><h1 id="title">Ward overview</h1><p id="subtitle">Waiting for the first readings</p></div>
+        <div class="when" title="Time on the bedside monitors. The demo runs faster than real time."><span id="today"></span><b class="pill" id="clock">--:--:--</b></div>
       </div>
-    </header>
 
-    <main id="view-ward" class="view ward">
-      <aside class="side">
-        <section class="card pulse-card">
-          <div class="card-title"><span>Ward pulse</span><small id="pulse-sub">connecting…</small></div>
-          <div class="orb" id="orb"><i></i><i></i><i></i><svg><use href="#i-pulse"/></svg></div>
-          <p class="orb-text" id="orb-text">Waiting for data</p>
-          <div class="minis">
-            <div><small>Beds</small><b id="m-beds">–</b></div>
-            <div><small>Median NEWS2</small><b id="m-news">–</b></div>
-            <div><small>Readings/s</small><b id="m-rate">–</b></div>
+      <main id="view-ward" class="ward">
+        <div class="main">
+          <div class="overview">
+            <section class="card c-risk">
+              <header><span class="ico"><svg><use href="#i-people"/></svg></span><h2>Patients by risk</h2></header>
+              <div class="big"><b id="k-patients">–</b><small>beds monitored</small></div>
+              <div id="bubbles" class="bubbles"></div>
+              <div id="bands" class="bands"></div>
+            </section>
+            <section class="card c-alerts">
+              <header><span class="ico"><svg><use href="#i-bell"/></svg></span><h2>Active alerts</h2></header>
+              <div class="split"><div class="big"><b id="k-active">–</b><em class="chip hidden" id="k-unack"></em></div><p id="k-sev"></p></div>
+            </section>
+            <section class="card c-lat">
+              <header><span class="ico"><svg><use href="#i-bolt"/></svg></span><h2>Alert latency</h2></header>
+              <div class="split"><div class="big"><b id="k-lat">–</b><small>ms</small></div><p id="k-lat2"></p></div>
+            </section>
+            <section class="card c-dots">
+              <header><span class="ico"><svg><use href="#i-dots"/></svg></span><h2>NEWS2 by bed</h2></header>
+              <div class="big"><b id="m-news">–</b><small>median score</small></div>
+              <div id="dots" class="dots"></div>
+            </section>
+            <section class="card dark c-burden">
+              <header><span class="ico"><svg><use href="#i-shield"/></svg></span><h2>Alarm burden</h2>
+                <select id="burden-step" class="pill" aria-label="Length of each period"><option value="1">10 minutes</option><option value="3">30 minutes</option><option value="6">1 hour</option></select></header>
+              <div class="legend-stats">
+                <div class="ls lime"><i></i><b id="b-raised">–</b><small>VitalWatch alerts</small></div>
+                <div class="ls lav"><i></i><b id="b-naive">–</b><small>Bedside-limit alarms</small></div>
+              </div>
+              <div id="burden" class="burden"></div>
+            </section>
           </div>
-        </section>
-        <section class="card">
-          <div class="card-title"><span>NEWS2 bands</span><small>patients per band</small></div>
-          <div id="bands" class="bands"></div>
-        </section>
-        <section class="card feed">
-          <div class="card-title">
-            <span>Alerts</span>
-            <div class="seg" id="feed-mode"><button data-feed="active" class="on">Active</button><button data-feed="log">Log</button></div>
+
+          <div class="beds-head">
+            <h2>Beds</h2>
+            <div class="seg" id="sort"><button data-sort="bed" class="on">By bed</button><button data-sort="acuity">By acuity</button></div>
+            <label class="switch"><input type="checkbox" id="only-alerting"><i></i>Only beds with alerts</label>
           </div>
+          <div id="grid" class="grid"></div>
+        </div>
+
+        <aside class="card feed" id="feed" tabindex="-1" aria-label="Alerts">
+          <header><h2>Alerts</h2><div class="seg" id="feed-mode"><button data-feed="active" class="on">Active</button><button data-feed="log">Log</button></div></header>
           <div id="feed-list" class="feed-list"></div>
+        </aside>
+      </main>
+
+      <main id="view-eval" class="hidden"><div id="eval-body"><p class="muted">Loading the evaluation</p></div></main>
+
+      <main id="view-audit" class="hidden">
+        <section class="card scroll-x">
+          <table class="table" id="audit-table"><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Patient</th><th>Episode</th><th class="txt">Note</th></tr></thead><tbody></tbody></table>
         </section>
-      </aside>
-
-      <section class="main">
-        <div class="metrics">
-          <article class="metric m-cyan">
-            <header><span class="ico"><svg><use href="#i-bed"/></svg></span><span>Patients</span></header>
-            <div class="mval"><b id="k-patients">–</b><small id="k-readings">monitored</small></div>
-            <div class="bars" id="b-rate"></div>
-          </article>
-          <article class="metric m-pink">
-            <header><span class="ico"><svg><use href="#i-bell"/></svg></span><span>Active alerts</span></header>
-            <div class="mval"><b id="k-active">–</b><small id="k-sev" class="sevchips">–</small></div>
-            <div class="bars" id="b-alerts"></div>
-          </article>
-          <article class="metric m-lav">
-            <header><span class="ico"><svg><use href="#i-bolt"/></svg></span><span>Alert latency</span></header>
-            <div class="mval"><b id="k-lat">–</b><small id="k-lat2">gateway → screen</small></div>
-            <div class="bars" id="b-lat"></div>
-          </article>
-          <article class="metric m-orchid">
-            <header><span class="ico"><svg><use href="#i-shield"/></svg></span><span>Unacknowledged</span></header>
-            <div class="mval"><b id="k-unack">–</b><small id="k-supp2">awaiting a nurse</small></div>
-            <div class="bars" id="b-naive"></div>
-          </article>
-        </div>
-
-        <div class="board-head">
-          <h2>Beds</h2>
-          <div class="seg" id="sort"><button data-sort="bed" class="on">By bed</button><button data-sort="acuity">By acuity</button></div>
-          <label class="check"><input type="checkbox" id="only-alerting"> only patients with alerts</label>
-          <div class="legend"><span class="lg hr">HR</span><span class="lg spo2">SpO₂</span><span class="lg bp">BP</span><span class="lg rr">RR</span><span class="lg temp">Temp</span></div>
-        </div>
-        <div id="grid" class="grid" aria-live="polite"></div>
-      </section>
-    </main>
-
-    <main id="view-eval" class="view eval hidden">
-      <div id="eval-body" class="eval-body"><p class="muted">Loading evaluation…</p></div>
-    </main>
-
-    <main id="view-audit" class="view audit hidden">
-      <section class="card">
-        <div class="card-title"><span>Acknowledgement audit trail</span><small>who, when and why - accountability by design</small></div>
-        <table class="table" id="audit-table"><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Patient</th><th>Episode</th><th>Note</th></tr></thead><tbody></tbody></table>
-      </section>
-    </main>
+      </main>
+    </div>
   </div>
 
   <div id="drawer" class="drawer hidden" aria-hidden="true">
     <div class="drawer-backdrop" data-close></div>
     <section class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="d-title">
       <header class="drawer-head">
-        <div>
-          <h2 id="d-title">Bed –</h2>
-          <p id="d-sub" class="muted"></p>
-        </div>
-        <div class="seg" id="d-range">
-          <button data-min="30">30 min</button>
-          <button data-min="60" class="on">1 h</button>
-          <button data-min="180">3 h</button>
-        </div>
-        <button class="icon" data-close aria-label="Close">✕</button>
+        <div><h2 id="d-title">Bed –</h2><p id="d-sub"></p></div>
+        <div class="seg" id="d-range"><button data-min="30">30 min</button><button data-min="60" class="on">1 hour</button><button data-min="180">3 hours</button></div>
+        <button class="round" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
       </header>
       <div class="d-top">
-        <div class="d-gauge card">
-          <div class="ring huge" id="d-ring" style="--p:0"><span><b id="d-news">–</b><small>NEWS2</small></span></div>
-          <p id="d-band" class="muted">–</p>
-        </div>
-        <div id="d-now" class="d-now card"></div>
+        <section class="card dark d-score">
+          <header><span class="ico"><svg><use href="#i-dots"/></svg></span><h2>NEWS2</h2></header>
+          <div class="score-row"><b id="d-news">–</b><em id="d-band" class="chip"></em></div>
+          <div class="meter"><span>Model risk</span><b id="d-risk">–</b><div class="bar"><i id="d-risk-bar"></i></div></div>
+        </section>
+        <section class="card"><div id="d-now" class="d-now"></div></section>
       </div>
+      <div id="d-key" class="d-key"></div>
       <div id="d-charts" class="d-charts"></div>
       <h3>Alert episodes</h3>
       <div id="d-alerts" class="d-alerts"></div>
@@ -148,20 +139,17 @@
   </div>
 
   <div id="ack-dialog" class="modal hidden">
-    <form class="modal-card" id="ack-form">
-      <h3>Acknowledge alert</h3>
+    <form class="card modal-card" id="ack-form" role="dialog" aria-modal="true" aria-labelledby="ack-title">
+      <h2 id="ack-title">Acknowledge alert</h2>
       <p id="ack-what" class="muted"></p>
-      <label>Your staff ID<input name="by" required maxlength="64" placeholder="e.g. RN-0412" autocomplete="off"></label>
-      <label>Note <span class="muted">(optional)</span><textarea name="note" maxlength="500" rows="3" placeholder="e.g. reviewed at bedside, probe re-sited"></textarea></label>
-      <div class="modal-actions">
-        <button type="button" class="ghost" data-cancel>Cancel</button>
-        <button type="submit" class="primary">Acknowledge</button>
-      </div>
+      <label>Your staff ID<input name="by" required maxlength="64" placeholder="RN-0412" autocomplete="off"></label>
+      <label>Note (optional)<textarea name="note" maxlength="500" rows="3" placeholder="Reviewed at bedside, probe re-sited"></textarea></label>
+      <div class="modal-actions"><button type="button" class="pill" data-cancel>Cancel</button><button type="submit" class="pill dark">Acknowledge</button></div>
     </form>
   </div>
 
+  <div id="tip" class="tip hidden" role="status"></div>
   <div id="toasts" class="toasts" aria-live="assertive"></div>
-
-  <script type="module" src="/static/app.js"></script>
+  <script type="module" src="/static/app.js?v=3"></script>
 </body>
 </html>
