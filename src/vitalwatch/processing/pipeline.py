@@ -99,10 +99,10 @@ class StreamProcessor:
             return
         X = np.stack([c.features for c in ctxs])
         p = self.model.predict(X)
-        for c, pi in zip(ctxs, p):
+        for c, pi in zip(ctxs, p, strict=True):
             c.p_ml = float(pi)
         if self.need_iforest:
-            for c, ai in zip(ctxs, self.model.anomaly(X)):
+            for c, ai in zip(ctxs, self.model.anomaly(X), strict=True):
                 c.p_iforest = float(ai)
 
     def decide(self, ctx: Context) -> dict[str, list[Alert]]:

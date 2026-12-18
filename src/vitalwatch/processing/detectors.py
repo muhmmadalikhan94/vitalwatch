@@ -190,7 +190,7 @@ class WindowRuleDetector(Detector):
             m = w.median
             if not _beyond(m, d, alarm):
                 continue
-            frac = w.fraction(lambda v: _beyond(v, d, alarm))
+            frac = w.fraction(lambda v, d=d, alarm=alarm: _beyond(v, d, alarm))
             if frac < self.persistence:
                 continue
             sev = 3 if _beyond(m, d, severe) else 2

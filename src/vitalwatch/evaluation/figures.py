@@ -95,7 +95,7 @@ def render(data: dict, fig_dir: Path = DOCS / "figures") -> list[dict]:
         bp = ax.boxplot(data_, orientation="horizontal", **box_kw)  # matplotlib >= 3.10
     except TypeError:
         bp = ax.boxplot(data_, vert=False, **box_kw)
-    for patch, c in zip(bp["boxes"], colors):
+    for patch, c in zip(bp["boxes"], colors, strict=False):
         patch.set_facecolor(c)
         patch.set_alpha(0.55)
     ax.invert_yaxis()
@@ -151,7 +151,7 @@ def render(data: dict, fig_dir: Path = DOCS / "figures") -> list[dict]:
                               ("sbp", "SBP (mmHg)", INK), ("temp", "Temp (°C)", INK)] if p[0] in tl]
         fig, axes = plt.subplots(len(panels) + 1, 1, figsize=(10, 1.55 * len(panels) + 1.6), sharex=True,
                                  gridspec_kw={"height_ratios": [3] * len(panels) + [2.4]})
-        for ax, (k, label, c) in zip(axes, panels):
+        for ax, (k, label, c) in zip(axes, panels, strict=False):  # the last axis is the alert strip
             v = np.array([np.nan if x is None else x for x in tl[k]], dtype=float)
             ax.plot(t, v, color=c, lw=0.9)
             ax.set_ylabel(label, fontsize=8.5)

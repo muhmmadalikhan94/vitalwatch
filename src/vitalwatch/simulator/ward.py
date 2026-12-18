@@ -261,7 +261,7 @@ class WardSimulator:
         x += MEAS_SD * rng.standard_normal(x.shape)
 
         starts = rng.random((n, len(self._art_kinds))) < self._art_p
-        for i, j in zip(*np.nonzero(starts)):
+        for i, j in zip(*np.nonzero(starts), strict=True):
             self._start_artifact(int(i), self._art_kinds[int(j)], t)
 
         readings: list[VitalReading] = []

@@ -6,6 +6,7 @@ rem   start.bat docker          full stack with Kafka and MongoDB (needs Docker 
 rem   start.bat --patients 40   any other arguments go to "vitalwatch demo"
 rem
 rem The first run creates .venv and installs the project into it; later runs reuse it.
+rem If port 8000 is taken, the dashboard moves to the next free port (8001, 8002, ...).
 
 setlocal
 cd /d "%~dp0"
@@ -39,8 +40,16 @@ echo Installing VitalWatch and its dependencies (first run only) ...
 ".venv\Scripts\python.exe" -m pip install -e ".[all]" || goto fail
 
 :run
+set "PORTARG="
+echo(%* | findstr /c:"--port" >nul
+if not errorlevel 1 goto launch
+call :freeport 8000
+set "PORTARG=--port %FREEPORT%"
+if not "%FREEPORT%"=="8000" echo Port 8000 is in use, so the dashboard will use port %FREEPORT%.
+
+:launch
 echo Starting the VitalWatch demo, the dashboard opens in your browser (Ctrl+C to stop)
-".venv\Scripts\python.exe" -m vitalwatch demo --open %*
+".venv\Scripts\python.exe" -m vitalwatch demo --open %PORTARG% %*
 goto end
 
 :docker
@@ -48,7 +57,16 @@ where docker >nul 2>&1 || (
     echo Docker was not found. Install Docker Desktop, or run start.bat without "docker" for the in-memory demo.
     goto fail
 )
-echo Starting the full stack: dashboard http://localhost:8000, Kafka UI http://localhost:8080 (Ctrl+C to stop)
+docker info >nul 2>&1 || (
+    echo Docker Desktop is not running. Start it, wait until it says "Engine running", then run start.bat docker again.
+    goto fail
+)
+if defined DASHBOARD_PORT goto compose
+call :freeport 8000
+set "DASHBOARD_PORT=%FREEPORT%"
+
+:compose
+echo Starting the full stack: dashboard http://localhost:%DASHBOARD_PORT%, Kafka UI http://localhost:8080 (Ctrl+C to stop)
 docker compose up --build
 goto end
 
@@ -60,3 +78,13 @@ exit /b 1
 
 :end
 endlocal
+exit /b 0
+
+rem Sets FREEPORT to the first port from %1 upwards that nothing is listening on.
+:freeport
+set /a FREEPORT=%~1
+:freeport_next
+netstat -ano | findstr /r /c:":%FREEPORT% .*LISTENING" >nul
+if errorlevel 1 goto :eof
+set /a FREEPORT+=1
+goto freeport_next

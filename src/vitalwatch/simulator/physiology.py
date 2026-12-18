@@ -168,7 +168,7 @@ class PatientProfile:
             "condition": self.condition,
             "on_oxygen": self.on_oxygen,
             "spo2_scale": self.spo2_scale,
-            "baseline": {v: round(float(x), 1) for v, x in zip(VITALS, self.baseline)},
+            "baseline": {v: round(float(x), 1) for v, x in zip(VITALS, self.baseline, strict=True)},
         }
 
 

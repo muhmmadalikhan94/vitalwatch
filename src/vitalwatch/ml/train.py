@@ -22,7 +22,6 @@ the lowest false-alarm rate that still detects >= 95 % of events.
 
 from __future__ import annotations
 
-import json
 import platform
 import time
 from datetime import datetime, timezone
