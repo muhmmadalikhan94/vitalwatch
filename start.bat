@@ -62,6 +62,9 @@ docker info >nul 2>&1 || (
     goto fail
 )
 if defined DASHBOARD_PORT goto compose
+rem a port chosen in .env wins; otherwise take the first free one from 8000
+if exist ".env" for /f "tokens=1,* delims==" %%A in ('findstr /b /c:"DASHBOARD_PORT=" ".env"') do set "DASHBOARD_PORT=%%B"
+if defined DASHBOARD_PORT goto compose
 call :freeport 8000
 set "DASHBOARD_PORT=%FREEPORT%"
 

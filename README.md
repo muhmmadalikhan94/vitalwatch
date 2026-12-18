@@ -67,17 +67,29 @@ component is the real code - the demo only swaps Kafka and MongoDB for in-memory
 implementations of the same interfaces (a partitioned log with consumer-group offsets and a
 document store).
 
+**On Windows**, double-click `start.bat` (or run it from a terminal) instead. The first run finds
+Python 3.11+, creates `.venv` and installs the project; later runs start the demo straight away.
+If port 8000 is taken, the dashboard moves to the next free port (8001, 8002, ...) and the script
+says which. Extra arguments go to `vitalwatch demo`, e.g. `start.bat --patients 40 --port 8100`.
+
 ### 2 - The full stack (Kafka, MongoDB, Kafka UI, four services)
 
 ```bash
-docker compose up --build
+docker compose up --build       # Windows: start.bat docker
 ```
 
-| URL | What |
-|---|---|
-| <http://localhost:8000> | ward dashboard |
-| <http://localhost:8080> | Kafka UI - topics, partitions, consumer lag, live messages |
-| `mongodb://localhost:27017` | MongoDB (`vitalwatch` database) |
+| URL | What | Port variable |
+|---|---|---|
+| <http://localhost:8000> | ward dashboard | `DASHBOARD_PORT` |
+| <http://localhost:8080> | Kafka UI - topics, partitions, consumer lag, live messages | `KAFKA_UI_PORT` |
+| `mongodb://localhost:27017` | MongoDB (`vitalwatch` database) | `MONGO_PORT` |
+| `localhost:29092` | Kafka, for clients outside Docker | `KAFKA_PORT` |
+
+If a port is already in use on your machine, move it with its variable, in the shell or in
+`.env` (e.g. `DASHBOARD_PORT=8001 docker compose up --build`). `start.bat docker` uses
+`DASHBOARD_PORT` from `.env` when it is set, otherwise picks a free port itself, and checks that
+Docker Desktop is running first. Every service, Kafka and MongoDB included, restarts with
+Docker, so the stack comes back on its own after a reboot.
 
 Scale the stream processor horizontally - Kafka rebalances patients across replicas:
 
